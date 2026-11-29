@@ -1,5 +1,5 @@
 {
-  "_about": "Channel point rewards Race Control owns on GreMi's Twitch. 'Twitch chat' workflow command 'rewards-sync' creates missing ones and updates the rest to match (add ' on' or ' off' to switch them all on or off). Streamer.bot on GreMi's PC does what each one does (group 'Channel Points', matched by reward id). Titles must not clash with any other reward on the channel.",
+  "_about": "Channel point rewards Race Control owns on GreMi's Twitch. 'Twitch chat' workflow command 'rewards-sync' creates missing ones and updates the rest to match (add ' on' or ' off' to switch them all on or off; \"on\": true/false on one entry sets just that one). Streamer.bot on GreMi's PC does what each one does (group 'Channel Points', matched by reward id). Titles must not clash with any other reward on the channel.",
   "rewards": [
     {"title": "Hydrate, driver!", "cost": 300, "color": "#2E9BFF",
      "prompt": "GreMi has to take a sip of water on camera. Stay hydrated, champ.",
@@ -21,6 +21,9 @@
      "input": true, "per_stream": 1},
     {"title": "Get a Walk-on Sound", "cost": 20000, "color": "#FFD700",
      "prompt": "Your own sound plays with your first chat message every stream! DM GreMi on Discord which sound you want.",
-     "per_viewer_stream": 1}
+     "per_viewer_stream": 1},
+    {"title": "TTS Message", "cost": 1000, "color": "#1F8FFF",
+     "prompt": "Your message is read out loud on stream. Max 150 characters, no links, keep it clean. Mods can skip it.",
+     "input": true, "cooldown": 60}
   ]
 }

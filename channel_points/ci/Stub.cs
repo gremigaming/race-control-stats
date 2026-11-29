@@ -9,6 +9,8 @@ public class Proxy
     public void LogWarn(string m) { }
     public void LogError(string m) { }
     public double PlaySound(string f, float v = 1, bool finish = false, string name = null, bool useFileName = true) => 0;
+    public void StopSoundPlayback(string name) { }
+    public void StopAllSoundPlayback() { }
     public void WebsocketBroadcastJson(string json) { }
     public void SetGlobalVar(string n, object v, bool persisted = true) { }
     public T GetGlobalVar<T>(string n, bool persisted = true) => default(T);
