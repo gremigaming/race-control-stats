@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-11-28",
+  "date": "2026-11-29",
   "already_sent": false,
-  "news": "Qatar FP2 was stopped twice by red flags after a Leclerc spin and Gasly beaching his Alpine in the gravel, with Antonelli fastest ahead of Russell.",
-  "source": "https://www.formula1.com/en/latest/article/fp2-antonelli-tops-extended-second-practice-from-russell-and-norris-in-qatar.6jAa2kcIAVqOPHW30oipfm",
-  "topic": "Mercedes went one-two in a chaotic, double red flag FP2 in Qatar, and qualifying is today. Can anyone stop a Mercedes front row? Ask chat: who takes Qatar pole, and who ends up in the gravel first?",
-  "line_a": "🚨 TWO RED FLAGS IN QATAR?! 😱 GRAVEL CHAOS 🔥👀",
-  "line_b": "🎯 ONE SHOT QUALI 😤 NO GRAVEL, NO EXCUSES. YOU? 🏁⏱️",
+  "news": "George Russell snatched Qatar pole from Mercedes team-mate Kimi Antonelli, who had topped all three practice sessions, while Isack Hadjar outqualified Max Verstappen.",
+  "source": "https://www.formula1.com/en/latest/article/russell-seizes-pole-position-for-qatar-grand-prix-ahead-of-antonelli-and-norris.35eDWSp6CLyv0Nmq5zxhXi",
+  "topic": "Antonelli was fastest in every Qatar practice, then Russell took pole by a tenth, and Hadjar beat Verstappen in the other Red Bull. Ask chat: who wins the Qatar GP tonight, and is Hadjar beating Max a one-off or a warning?",
+  "line_a": "🚨 RUSSELL STEALS QATAR POLE?! 😱 ANTONELLI ROBBED 🔥👀",
+  "line_b": "🧼 CLEAN DRIVERS ONLY 😤 50+ SR. ARE YOU NEXT? 🏁👀",
   "challenge": ""
 }
