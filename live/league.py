@@ -129,7 +129,7 @@ async def receive(ws, data_dir):
         raise
 
 
-LEAGUE_CODE = 7   # bump to make the live server rebuild its league data after a change here
+LEAGUE_CODE = 8   # bump to make the live server rebuild its league data after a change here
 
 
 def _head(checkout):
@@ -314,6 +314,16 @@ def rebuild(data_dir, status, note):
             raise
         except Exception as ex:
             print("performance rating not built:", ex, flush=True)
+    # Monthly clean driving prizes (GreMi, 30 Nov 2026), the same step as the site build: standings,
+    # lottery tickets and drawn results (race-stats races/prizes.json). A failure only leaves it out.
+    if os.path.exists(os.path.join(checkout, "scripts", "prizes.py")):
+        try:
+            _run([py, os.path.join(checkout, "scripts", "prizes.py")], checkout, env, "prizes", timeout=300,
+                 abortable=True)
+        except Preempted:
+            raise
+        except Exception as ex:
+            print("prizes not built:", ex, flush=True)
     _run([py, os.path.join(checkout, "scripts", "awards.py")], checkout, env, "awards", abortable=True)
     _run([py, os.path.join(checkout, "scripts", "telemetry", "incident_replays.py"), telemetry], checkout, env, "incident replays",
          abortable=True)

@@ -381,7 +381,7 @@ def page(title, body, user=None, tab=""):
         # three groups (GreMi, 5 Nov 2026): what needs doing, running the races, and setup
         groups = [("To do", [("protests", "Protests" + (f"<span class=badge>{n}</span>" if n else "")), ("grading", "Grading"),
                              ("grading/learned", "What I learned")]),
-                  ("Race control", [("races", "Races"), ("drivers", "Drivers")]),
+                  ("Race control", [("races", "Races"), ("drivers", "Drivers"), ("prizes", "Prizes")]),
                   ("Admin", [("names", "Names"), ("members", "Members"), ("sr-settings", "SR settings"), ("log", "All changes")])]
         on = {"learned": "grading/learned"}.get(tab, tab)
         nav = (f'<nav><a href="/" class="{"on" if tab == "" else ""}">Home</a>'
@@ -1560,6 +1560,17 @@ def _grading_helpers():
     return {"e": e, "page": page, "csrf_token": csrf_token, "is_owner": is_owner, "protests": open_protest_cards}
 
 
+def _prize_helpers():
+    return {"e": e, "page": page, "csrf_token": csrf_token, "is_owner": is_owner, "site_json": site_json,
+            "gh_file": gh_file, "save_json": save_json, "open_protests": open_protests, "explain": explain,
+            "bot_token": BOT_TOKEN}
+
+
+def prizes_page(user, q):
+    from staff import prizes
+    return prizes.page_body(user, q, _prize_helpers())
+
+
 def grading_page(user, q):
     from staff import grading
     return grading.grading_page(user, q, _grading_helpers())
@@ -1662,7 +1673,8 @@ PAGES = {"/": home, "/grading": grading_page, "/grading/results": grading_result
          "/grading/learned": lambda user, q: learned.learned_page(user, q, _grading_helpers()),
          "/drivers": lambda user, q: calls.drivers_page(user, q, _grading_helpers()), "/races": races.races_page, "/names": names_page,
          "/members": members_page, "/log": log_page, "/kick": kick_page, "/protests": protests_page,
-         "/setup-key": setup_key_page, "/setup-action": setup_action_page, "/sr-settings": sr_settings_page}
+         "/setup-key": setup_key_page, "/setup-action": setup_action_page, "/sr-settings": sr_settings_page,
+         "/prizes": prizes_page}
 
 
 def explain(ex):
@@ -1928,6 +1940,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/protest-answer":
                 back = back if back.startswith("/grading") else "/protests"
                 msg = protest_answer(form, user)
+            elif self.path in ("/prizes-draw", "/prizes-undo", "/prizes-publish", "/prizes-paid"):
+                from staff import prizes
+                fn = {"/prizes-draw": prizes.draw_post, "/prizes-undo": prizes.undo_post,
+                      "/prizes-publish": prizes.publish_post, "/prizes-paid": prizes.paid_post}[self.path]
+                msg = fn(form, user, _prize_helpers())
             elif self.path == "/sr-settings":
                 back = "/sr-settings"
                 msg = sr_settings_post(form, user)
