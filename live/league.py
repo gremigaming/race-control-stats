@@ -151,6 +151,16 @@ def sr_rules(checkout):
         return "v2.2"
 
 
+def link_v2(checkout):
+    """Driver linking v2 (race-stats site.yml LINK_V2, GreMi's November re-judge): live data links names like the site."""
+    try:
+        yml = subprocess.run(["git", "-C", checkout, "show", "HEAD:.github/workflows/site.yml"], check=True,
+                             capture_output=True, text=True, timeout=60).stdout
+        return "1" if re.search(r"LINK_V2:\s*\"?1", yml) else "0"
+    except Exception:
+        return "0"
+
+
 def needs_reconcile(data_dir):
     """A cheap check after the five-minute source pull; corrections/code changes rebuild live data."""
     checkout = final.checkout(data_dir, pull=False)
@@ -234,6 +244,7 @@ def rebuild(data_dir, status, note):
         "STEWARD_DIR": os.path.join(data_dir, "steward"),   # live AI steward calls (live/steward.py)
         "AWARDS_OUT": os.path.join(output, "awards.json"),
         "SR_RULES": sr_rules(checkout),
+        "LINK_V2": link_v2(checkout),
         # Incident replays scan whole recordings; the first run on an empty cache can take
         # hours. Stop starting new race days after 15 min; the next build picks up the rest.
         "REPLAY_BUDGET_S": "900",
