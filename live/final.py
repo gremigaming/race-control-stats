@@ -108,7 +108,7 @@ def _build(session, data_dir):
     except Exception as ex:  # the fault engine is still being calibrated: never block the replay on it
         m["verdict_error"] = str(ex)[:200]
     from live import steward
-    if steward.ON:   # live AI steward: no engine calls in the replay, only the steward's once it judged everything
+    if steward.HOLD:   # live AI steward: no engine calls in the replay, only the steward's once it judged everything
         if session.meta.get("steward", {}).get("judged"):
             steward.bundle_verdicts(m, steward.load(data_dir, uid).get("calls"))
         else:

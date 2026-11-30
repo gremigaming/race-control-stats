@@ -17,7 +17,7 @@ the website before its call is in (no calls changing while he shows them on stre
        league build reads DATA_DIR/steward through STEWARD_DIR) and, after STEWARD_ALERT_AFTER, staff
        get a Discord alert (STEWARD_ALERT_WEBHOOK) to judge it by hand. There is no engine fallback.
 
-Off unless STEWARD_LIVE=1. Calls are stored in DATA_DIR/steward/<uid>.json.
+Off unless STEWARD_LIVE=1 (STEWARD_HOLD=0 = trial: judge, but show nothing different yet). Calls are stored in DATA_DIR/steward/<uid>.json.
 """
 import base64
 import hmac
@@ -29,6 +29,9 @@ import urllib.request
 import zlib
 
 ON = os.environ.get("STEWARD_LIVE", "") == "1"
+# STEWARD_HOLD=0: a trial (shadow) run: the routine judges, but the replay keeps the engine's calls
+# (the league site holds races only from scripts/ai_steward live-from.txt / STEWARD_LIVE_FROM)
+HOLD = ON and os.environ.get("STEWARD_HOLD", "1") == "1"
 TOKEN = os.environ.get("STEWARD_TOKEN", "")
 FIRE_URL = os.environ.get("STEWARD_FIRE_URL", "")
 FIRE_TOKEN = os.environ.get("STEWARD_FIRE_TOKEN", "")
@@ -201,7 +204,8 @@ def tick(data_dir, sessions, note, notify_league):
                              coll=[{"t": e["t"], "a": e["a"], "b": e["b"]} for e in s.meta.get("events") or [] if e.get("code") == "COLL" and "a" in e])
                     save(data_dir, uid, d)
                 try:
-                    republish(s, data_dir)   # the replay viewer gets the calls too
+                    if HOLD:
+                        republish(s, data_dir)   # the replay viewer gets the calls too
                 except Exception as ex:
                     note(f"steward: replay calls for {uid} not published: {ex}")
                 s.dirty = True
