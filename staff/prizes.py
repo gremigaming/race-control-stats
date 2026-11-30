@@ -1,8 +1,11 @@
 """Monthly clean driving prizes: the draw on the staff page (GreMi, 30 Nov 2026).
 
 The standings come from the site (league/prizes.json, race-stats scripts/prizes.py).
-GreMi presses Draw live on stream: a random lottery ticket, drawn again when it
-belongs to the winner of prize 1 or 2. Publish saves the result in race-stats
+GreMi presses Draw live on stream, three times: prize 1 (Highest SR) is a draw
+among the top 5 by SR, weighted (SR - 50)^2; prize 2 (Cleanest month) a draw
+among the top 5 by penalty points per race without the prize 1 winner, weighted
+1 / (points + 0.5)^2; then a random lottery ticket, drawn again when it belongs to
+the winner of prize 1 or 2 (weighted top-5 draws: GreMi, 30 Nov 2026). Publish saves the result in race-stats
 races/prizes.json, which locks the month (the site shows the saved result from
 then on, whatever changes later), and posts the winners in #announcements.
 The payout list ticks off each prize once it is paid. Owner only; staff can look.
@@ -35,6 +38,35 @@ STYLE = """<style>
 .pz-pill{font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px}
 .sr{color:#c084fc}.cl{color:#4ade80}.lo{color:#22d3ee}
 </style>"""
+
+
+def pick(pool):
+    """(winner, roll, total): a weighted random driver; weights in 1/10000 units so a roll can be checked."""
+    ws = [max(1, round(x["weight"] * 10000)) for x in pool]
+    roll = secrets.randbelow(sum(ws))
+    n = roll
+    for x, w in zip(pool, ws):
+        if n < w:
+            return x, roll, sum(ws)
+        n -= w
+    return pool[-1], roll, sum(ws)
+
+
+def with_chance(pool):
+    total = sum(x["weight"] for x in pool) or 1
+    return [dict(x, chance=round(100 * x["weight"] / total, 1)) for x in pool]
+
+
+def clean_pool(clean_draw, sr_winner, top=5):
+    """Prize 2: the top 5 without the prize 1 winner (the 6th moves up)."""
+    return with_chance([x for x in clean_draw if not sr_winner or x["name"] != sr_winner["name"]][:top])
+
+
+def next_step(p):
+    """What the next Draw press draws: "sr", "clean", "lottery" or None (all done)."""
+    if not p:
+        return "sr"
+    return next((k for k in ("sr", "clean", "lottery") if k not in p), None)
 
 
 def now_iso():
@@ -134,18 +166,34 @@ def page_body(user, q, h):
     for ok, text, detail in cks:
         left.append(f"<div class=pz-check><span class={'ok' if ok else 'no'}>{'✓' if ok else '✗'}</span>"
                     f"<span>{e(text)} <span class=muted>{'(' + e(detail) + ')' if detail else ''}</span></span></div>")
-    sr_w = (result or pending or {}).get("sr") or (m["sr"][0] if m["sr"] else None)
-    cl_w = (result or pending or {}).get("clean") or next((x for x in m["clean"] if not sr_w or x["name"] != sr_w["name"]), None)
-    left.append("<div style='border-top:1px solid var(--line);margin-top:12px;padding-top:6px'>")
-    left.append(f"<div class=pz-row><span class=sr>Highest SR</span><b>{e(sr_w['name']) + ' · ' + format(sr_w['sr'], '.1f') if sr_w else 'nobody qualified'}</b></div>")
-    left.append(f"<div class=pz-row><span class=cl>Cleanest month</span><b>{e(cl_w['name']) + ' · ' + format(cl_w['perRace'], '.2f') if cl_w else 'nobody qualified'}</b></div>")
-    left.append("<p class=muted>These two are set by the numbers. Their lottery tickets are skipped if drawn.</p></div></section>")
+    r0 = result or pending or {}
+    sr_pool = r0.get("srTop") if "srTop" in r0 else with_chance(m.get("srDraw") or [])
+    sr_w = r0.get("sr")
+    cl_pool = r0.get("cleanTop") if "clean" in r0 else clean_pool(r0.get("cleanDraw") or m.get("cleanDraw") or [], sr_w)
+    cl_w = r0.get("clean")
+
+    def pool_html(cls, title, pool, winner, value):
+        out = [f"<div style='border-top:1px solid var(--line);margin-top:12px;padding-top:6px'><div class=pz-row>"
+               f"<span class={cls}><b>{title}</b></span><span class=muted>top 5 draw</span></div>"]
+        if not pool:
+            out.append("<p class=muted>Nobody qualified.</p>")
+        for x in pool:
+            win = bool(winner) and x["name"] == winner["name"]
+            out.append(f"<div class='pz-ticket{' win' if win else ''}'><span class=t>{x.get('chance', 0):.1f}%</span>"
+                       f"<span style='flex:1;{'font-size:18px;font-weight:700' if win else ''}'>{e(x['name'])}</span>"
+                       f"<span class=mono>{value(x)}</span>{'<span>winner</span>' if win else ''}</div>")
+        return "".join(out) + "</div>"
+    left.append(pool_html("sr", "Prize 1 · Highest SR", sr_pool, sr_w, lambda x: format(x["sr"], ".1f")))
+    left.append(pool_html("cl", "Prize 2 · Cleanest month", cl_pool, cl_w, lambda x: format(x["perRace"], ".2f") + "/race"))
+    left.append("<p class=muted>Chance within the top 5: (SR − 50)² for prize 1, 1 ÷ (points per race + 0.5)² for prize 2. "
+                "The prize 1 winner is left out of prize 2 (the 6th moves up) and both winners' lottery tickets are drawn again.</p></section>")
 
     # right: the lottery
     pot = (result or pending or {}).get("pot") or m["lottery"]
     right = [f"<section class=card style='box-shadow:inset 0 0 0 1px #164e57'><div class=pz-row><h2 style='margin:0' class=lo>Clean race lottery</h2>"
              f"<span class=muted>{pot['total']} tickets · {len(pot['drivers'])} drivers</span></div>"]
-    if result or pending:
+    step = None if result else next_step(pending)
+    if (result or pending) and not step:
         r = result or pending
         for d in r.get("draws", []):
             right.append(f"<div class='pz-ticket{'' if d.get('skipped') else ' win'}'><span class=t>#{d['ticket']}</span>"
@@ -173,15 +221,26 @@ def page_body(user, q, h):
                          f"{' · posted in #announcements' if result.get('posted') else ''}.</span></p>"
                          f"<p><a class=btn href='{SITE}all/prizes?month={e(m['key'])}' target=_blank>Open results page</a></p>")
     else:
-        can = owner and m["status"] != "live" and pot["total"] > 0
-        right.append(f"<div class=pz-big>#???</div><form method=post action=/prizes-draw style='text-align:center'>{hidden}"
+        can = owner and m["status"] != "live"
+        label = {"sr": "Draw prize 1: Highest SR", "clean": "Draw prize 2: Cleanest month", "lottery": "Draw the lottery"}[step]
+        last = (pending or {}).get("clean") if step == "lottery" else (pending or {}).get("sr")
+        big = e(last["name"]) if last else "#???"
+        right.append(f"<div class=pz-big{' style=color:#fafafa' if last else ''}>{big}</div>"
+                     f"<form method=post action=/prizes-draw style='text-align:center'>{hidden}"
                      f"<input type=hidden name=back value='/prizes?month={e(m['key'])}'>")
+        if pending:
+            ok_all = True   # the checks ran before prize 1
         if not ok_all and only_recording:
             right.append("<label class=muted style='display:block;margin-bottom:10px'><input type=checkbox name=force value=1 "
                          "onchange=\"this.form.querySelector('button').disabled=!this.checked\"> Draw anyway: the races without a "
                          "recording were checked by hand</label>")
-        right.append(f"<button class=pz-draw{'' if can and ok_all else ' disabled'}>Draw winner</button>"
-                     f"<p class=muted>A random ticket from 1 to {pot['total']}. Every draw is logged.</p></form>")
+        hint = ("A weighted pick from the top 5 on the left." if step != "lottery" else
+                f"A random ticket from 1 to {pot['total']}.")
+        right.append(f"<button class=pz-draw{'' if can and ok_all else ' disabled'}>{label}</button>"
+                     f"<p class=muted>{hint} Order: prize 1, prize 2, lottery. Every draw is logged.</p></form>")
+        if pending and owner:
+            right.append(f"<form method=post action=/prizes-undo style='margin-top:8px;text-align:center'>{hidden}"
+                         f"<input type=hidden name=back value='/prizes?month={e(m['key'])}'><button class=pz-ghost>Undo draw</button></form>")
     right.append("</section>")
     body.append(f"<div class=pz-grid>{''.join(left)}{''.join(right)}</div>")
 
@@ -222,46 +281,80 @@ def _month_entry(cfg, key):
 
 
 def draw_post(form, user, h):
+    """One press = one prize, in order: prize 1, prize 2, lottery. The pools are frozen at the first press."""
     _owner(h, user)
     data, m = month_of(h, form.get("month"))
     if not m or m["key"] != form.get("month"):
         raise ValueError("unknown month")
     if m["status"] == "live":
         raise ValueError("the month isn't over yet")
-    cks = checks(h, m, {})
-    bad = [c for i, c in enumerate(cks) if not c[0] and not (i == 1 and form.get("force") and not m["checks"].get("beingJudged"))]
-    if bad:
-        raise ValueError(f"{bad[0][1]}: {bad[0][2]}")
-    pot = m["lottery"]
-    sr_w = m["sr"][0] if m["sr"] else None
-    cl_w = next((x for x in m["clean"] if not sr_w or x["name"] != sr_w["name"]), None)
-    won = {x["name"] for x in (sr_w, cl_w) if x}
-    draws, lottery = [], None
-    if pot["total"] and any(d["name"] not in won for d in pot["drivers"]):
-        for _ in range(200):
-            t = secrets.randbelow(pot["total"]) + 1
-            d = next(x for x in pot["drivers"] if x["from"] <= t <= x["to"])
-            if d["name"] in won:
-                draws.append({"ticket": t, "name": d["name"], "skipped": True, "why": "already won"})
-                continue
-            draws.append({"ticket": t, "name": d["name"]})
-            files = d.get("files") or []
-            lottery = {"name": d["name"], "ticket": t, "total": pot["total"], "tickets": d["tickets"], "from": d["from"],
-                       "to": d["to"], **({"file": files[t - d["from"]]} if len(files) > t - d["from"] else {})}
-            break
-    pending = {"drawnAt": now_iso(), "by": user["name"], "sr": sr_w, "clean": cl_w, "lottery": lottery, "draws": draws,
-               "srTop": m["sr"][:5], "cleanTop": m["clean"][:5],
-               "pot": {"total": pot["total"], "drivers": [{k: v for k, v in d.items() if k != "files"} for d in pot["drivers"]]}}
-    what = " then ".join(f"#{d['ticket']} {d['name']}{' (already won, drawn again)' if d.get('skipped') else ''}" for d in draws)
+    st = state(h, m["key"])
+    if st.get("result"):
+        raise ValueError("this month is published and locked")
+    pending = st.get("pending")
+    step = next_step(pending)
+    if not step:
+        raise ValueError("every prize is drawn: publish or undo")
+    if step == "sr":
+        cks = checks(h, m, {})
+        bad = [c for i, c in enumerate(cks) if not c[0] and not (i == 1 and form.get("force") and not m["checks"].get("beingJudged"))]
+        if bad:
+            raise ValueError(f"{bad[0][1]}: {bad[0][2]}")
+        pot = m["lottery"]
+        pending = {"drawnAt": now_iso(), "by": user["name"], "draws": [],
+                   "srTop": with_chance(m.get("srDraw") or []), "cleanDraw": m.get("cleanDraw") or [],
+                   "pot": {"total": pot["total"], "drivers": [dict(d) for d in pot["drivers"]]}}
+    p = dict(pending)
+    if step == "sr":
+        w = None
+        if p["srTop"]:
+            x, roll, tot = pick(p["srTop"])
+            w = {k: x[k] for k in ("name", "sr", "races", "chance")} | {"roll": roll, "of": tot}
+        p["sr"] = w
+        what = f"Prize 1: {w['name']} ({w['chance']}% chance)" if w else "Prize 1: nobody qualified"
+        msg = f"Prize 1: {w['name']}!" if w else "Prize 1: nobody qualified."
+    elif step == "clean":
+        pool = clean_pool(p.get("cleanDraw") or [], p.get("sr"))
+        w = None
+        if pool:
+            x, roll, tot = pick(pool)
+            w = {k: x[k] for k in ("name", "perRace", "points", "races", "chance")} | {"roll": roll, "of": tot}
+        p["clean"], p["cleanTop"] = w, pool
+        what = f"Prize 2: {w['name']} ({w['chance']}% chance)" if w else "Prize 2: nobody qualified"
+        msg = f"Prize 2: {w['name']}!" if w else "Prize 2: nobody qualified."
+    else:
+        pot = p["pot"]
+        won = {x["name"] for x in (p.get("sr"), p.get("clean")) if x}
+        draws, lottery = [], None
+        if pot["total"] and any(d["name"] not in won for d in pot["drivers"]):
+            for _ in range(200):
+                t = secrets.randbelow(pot["total"]) + 1
+                d = next(x for x in pot["drivers"] if x["from"] <= t <= x["to"])
+                if d["name"] in won:
+                    draws.append({"ticket": t, "name": d["name"], "skipped": True, "why": "already won"})
+                    continue
+                draws.append({"ticket": t, "name": d["name"]})
+                files = d.get("files") or []
+                lottery = {"name": d["name"], "ticket": t, "total": pot["total"], "tickets": d["tickets"], "from": d["from"],
+                           "to": d["to"], **({"file": files[t - d["from"]]} if len(files) > t - d["from"] else {})}
+                break
+        p["lottery"], p["draws"], p["drawnAt"] = lottery, draws, now_iso()
+        p["pot"] = {"total": pot["total"], "drivers": [{k: v for k, v in d.items() if k != "files"} for d in pot["drivers"]]}
+        p.pop("cleanDraw", None)
+        what = "Lottery: " + (" then ".join(f"#{d['ticket']} {d['name']}{' (already won, drawn again)' if d.get('skipped') else ''}"
+                                            for d in draws) or "no tickets")
+        msg = f"Lottery: ticket #{lottery['ticket']}, {lottery['name']}!" if lottery else "Lottery: nobody in the pot."
 
     def edit(cfg):
         s = _month_entry(cfg, m["key"])
-        if s.get("result") or s.get("pending"):
-            raise ValueError("this month was drawn already")
-        s["pending"] = pending
-        s.setdefault("log", []).append({"at": pending["drawnAt"], "by": user["name"], "what": f"Draw: {what or 'no tickets'}"})
-    h["save_json"](PATH, edit, f"Prizes: {m['label']} lottery drawn", {"months": {}})
-    return f"Drawn: ticket #{lottery['ticket']}, {lottery['name']}!" if lottery else "Drawn: nobody in the pot."
+        if s.get("result"):
+            raise ValueError("this month is published and locked")
+        if next_step(s.get("pending")) != step:
+            raise ValueError("someone else drew at the same time: reload the page")
+        s["pending"] = p
+        s.setdefault("log", []).append({"at": now_iso(), "by": user["name"], "what": what})
+    h["save_json"](PATH, edit, f"Prizes: {m['label']} {dict(PRIZES)[step]} drawn", {"months": {}})
+    return msg
 
 
 def undo_post(form, user, h):
@@ -294,8 +387,8 @@ def publish_post(form, user, h):
         s = _month_entry(cfg, key)
         if s.get("result"):
             raise ValueError("already published")
-        if not s.get("pending"):
-            raise ValueError("draw first")
+        if not s.get("pending") or next_step(s["pending"]):
+            raise ValueError("draw all three prizes first")
         r = dict(s["pending"], publishedAt=now_iso(), publishedBy=user["name"], **({"vod": vod} if vod else {}))
         s["result"] = r
         s.pop("pending")
@@ -346,10 +439,11 @@ def results_text(m, r, linked):
     month = m["label"].split()[0]
     lines = [f"🏆 **{m['label']} clean driving prizes: the winners!** <@&{NOTIFY_ME}>", ""]
     if r.get("sr"):
-        lines.append(f"🟣 **Highest SR:** {who(r['sr']['name'])} with **{r['sr']['sr']:.1f} SR** ({r['sr']['races']} races)")
+        lines.append(f"🟣 **Highest SR draw:** {who(r['sr']['name'])} with **{r['sr']['sr']:.1f} SR** ({r['sr']['races']} races"
+                     f"{', ' + format(r['sr']['chance'], '.0f') + '% chance' if r['sr'].get('chance') is not None else ''})")
     if r.get("clean"):
-        lines.append(f"🟢 **Cleanest month:** {who(r['clean']['name'])} with **{r['clean']['perRace']:.2f} penalty points per race** "
-                     f"({r['clean']['races']} races)")
+        lines.append(f"🟢 **Cleanest month draw:** {who(r['clean']['name'])} with **{r['clean']['perRace']:.2f} penalty points per race** "
+                     f"({r['clean']['races']} races{', ' + format(r['clean']['chance'], '.0f') + '% chance' if r['clean'].get('chance') is not None else ''})")
     if r.get("lottery"):
         lo = r["lottery"]
         lines.append(f"🎟️ **Clean race lottery:** {who(lo['name'])}, ticket **#{lo['ticket']}** of {lo['total']} "
