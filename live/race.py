@@ -152,6 +152,15 @@ class Session:
             if new:
                 self.rec.write(GMTEL_MAGIC)
         self.rec.write(raw)
+        if time.time() - getattr(self, "_synced", 0) > 2:
+            self.sync_recording()
+
+    def sync_recording(self):
+        """Make everything recorded so far readable from the file (gzip sync flush): the live steward
+        (live/steward.py) reads the race while it is driven."""
+        self._synced = time.time()
+        if self.rec is not None:
+            self.rec.flush()
 
     def close_recording(self):
         if self.rec is not None:

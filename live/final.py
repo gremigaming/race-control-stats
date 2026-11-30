@@ -107,6 +107,12 @@ def _build(session, data_dir):
         judge(gmtel, rb, verdicts, session.rec_path, m)
     except Exception as ex:  # the fault engine is still being calibrated: never block the replay on it
         m["verdict_error"] = str(ex)[:200]
+    from live import steward
+    if steward.ON:   # live AI steward: no engine calls in the replay, only the steward's once it judged everything
+        if session.meta.get("steward", {}).get("judged"):
+            steward.bundle_verdicts(m, steward.load(data_dir, uid).get("calls"))
+        else:
+            steward.hold(m)
     with open(os.path.join(out, uid, "manifest.json"), "w") as f:
         json.dump(m, f, separators=(",", ":"))
     return os.path.join(out, uid), m

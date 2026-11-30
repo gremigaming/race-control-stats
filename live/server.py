@@ -36,7 +36,7 @@ from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 
-from live import final, league, maps, publish
+from live import final, league, maps, publish, steward
 from live.race import Session, records
 
 DATA_DIR = os.environ.get("DATA_DIR", "/var/lib/race-live")
@@ -108,6 +108,40 @@ async def handler(ws):
         await league.receive(ws, DATA_DIR)
     else:
         await ingest(ws)
+
+
+def steward_http(path, query, headers):
+    """/steward/sessions, /steward/rec/<uid>?from=<byte>, /steward/calls/<uid>, /steward/send?d=<message>
+    (Bearer STEWARD_TOKEN; this server only takes GET requests, so the routine's calls come in the query)"""
+    if not steward.authorized(headers):
+        return reply(401, '{"error":"wrong or missing steward token"}')
+    parts = path.split("/")
+    if parts[2:] == ["send"]:
+        q = dict(kv.split("=", 1) for kv in query.split("&") if "=" in kv)
+        try:
+            msg = steward.unpack(q.get("d", ""))
+        except Exception:
+            return reply(400, '{"ok":false,"error":"d must be base64url(zlib(JSON))"}')
+        return reply(200, json.dumps(steward.receive(DATA_DIR, msg, by_hex)))
+    if parts[2:] == ["sessions"]:
+        return reply(200, json.dumps({"on": steward.ON, "sessions": steward.sessions_list(DATA_DIR, sessions)}))
+    s = by_hex(parts[3]) if len(parts) == 4 else None
+    if len(parts) == 4 and parts[2] == "calls":
+        return reply(200, json.dumps(steward.load(DATA_DIR, parts[3])))
+    if s is None:
+        return reply(404, '{"error":"no such race in memory"}')
+    if parts[2] == "rec":
+        try:
+            start = int(dict(kv.split("=", 1) for kv in query.split("&") if "=" in kv).get("from", "0"))
+        except ValueError:
+            start = 0
+        data, size = steward.read_rec(s, start)
+        r = reply(200, data, "application/octet-stream")
+        r.headers["X-Total-Size"] = str(size)
+        r.headers["X-Finished"] = "1" if s.meta["finished"] else "0"
+        r.headers["X-Newest-T"] = str(s.newest() or 0)
+        return r
+    return reply(404, '{"error":"not found"}')
 
 
 async def watch(ws):
@@ -223,6 +257,8 @@ def status():
             "league_last_publish_s_ago": round(now - state["league_last_publish"], 1) if state["league_last_publish"] else None,
             "league_stage": state["league_stage"], "league_duration_s": state.get("league_duration_s"),
             "league_first_publish_s": state.get("league_first_publish_s"), "league_recent": state.get("league_recent", []),
+            "steward_live": steward.ON,
+            "steward": {s.meta["uid"]: s.meta.get("steward") for s in sessions.values() if s.meta.get("steward")},
             "live_viewers": len(watchers), "live": [r["uid"] for r in live_sessions()],
             "sessions": [{"uid": s.meta["uid"], "track": s.manifest()["track"], "session": s.manifest()["session"],
                           "chunks": len(s.meta["chunks"]), "cars": len(s.meta["participants"]),
@@ -262,6 +298,8 @@ def session_file(path, query):
 
 async def process_request(connection, request):
     path, _, query = request.path.partition("?")
+    if path.startswith("/steward/"):
+        return steward_http(path, query, request.headers)
     if path in ("/ingest", "/publish"):
         auth = request.headers.get("Authorization", "")
         if not TOKEN or not hmac.compare_digest(auth, f"Bearer {TOKEN}"):
@@ -322,7 +360,7 @@ async def sync_maps():
 
 async def housekeeping():
     last_clean = last_warm = 0.0
-    maps_task = warm_task = None
+    maps_task = warm_task = steward_task = None
     while True:
         await asyncio.sleep(2)
         now = time.time()
@@ -339,6 +377,11 @@ async def housekeeping():
                     del sessions[uid]
             except Exception as ex:
                 note(f"session {uid:016x}: {ex}")
+        if steward.ON and (steward_task is None or steward_task.done()):
+            for s in sessions.values():
+                if s.rec is not None and now - getattr(s, "_synced", 0) > 2:
+                    s.sync_recording()
+            steward_task = asyncio.create_task(asyncio.to_thread(steward.tick, DATA_DIR, sessions, note, league.notify))
         if now - last_warm > final.PULL_EVERY and (warm_task is None or warm_task.done()):
             # keep the race-stats code (incidents, verdicts) fresh, so a finished race never waits on git
             last_warm = now

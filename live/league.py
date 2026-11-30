@@ -231,6 +231,7 @@ def rebuild(data_dir, status, note):
         "CLASSIFICATION_FILE": os.path.join(cache, "classification.json"),
         "SR_OUT": output,
         "SR_VERDICTS": os.path.join(telemetry, "verdicts"),
+        "STEWARD_DIR": os.path.join(data_dir, "steward"),   # live AI steward calls (live/steward.py)
         "AWARDS_OUT": os.path.join(output, "awards.json"),
         "SR_RULES": sr_rules(checkout),
         # Incident replays scan whole recordings; the first run on an empty cache can take
@@ -285,6 +286,15 @@ def rebuild(data_dir, status, note):
         raise
     except Exception as ex:
         print("frozen calls not applied:", ex, flush=True)
+    # Live AI steward (GreMi 30 Nov 2026): new races show their incidents only once judged ("being judged" until then)
+    if os.path.exists(os.path.join(checkout, "scripts", "ai_steward", "live_calls.py")):
+        try:
+            _run([py, os.path.join(checkout, "scripts", "ai_steward", "live_calls.py"), telemetry],
+                 checkout, env, "live steward calls", timeout=300, abortable=True)
+        except Preempted:
+            raise
+        except Exception as ex:
+            print("live steward calls not applied:", ex, flush=True)
     try:
         _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, env, "safety rating",
              abortable=True)

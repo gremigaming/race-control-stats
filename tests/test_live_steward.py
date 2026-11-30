@@ -1,0 +1,80 @@
+import json
+import os
+import tempfile
+import unittest
+
+from live import steward
+
+
+class FakeSession:
+    def __init__(self, events, newest=400.0, finished=True):
+        self.meta = {"uid": "00ab", "finished": finished, "started": "2026-11-30T19:00:00Z", "events": events,
+                     "published": True, "finished_at": 0}
+        self._newest = newest
+        self.rec_path = "/nonexistent"
+
+    def newest(self):
+        return self._newest
+
+    def is_race(self):
+        return True
+
+    def manifest(self):
+        return {"uid": "00ab", "track": "Imola", "laps": 5, "started": self.meta["started"], "finished": True}
+
+
+COLL = [{"code": "COLL", "t": 100.0, "a": 1, "b": 2}, {"code": "COLL", "t": 3.0, "a": 4, "b": 5}]
+
+
+class StewardTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.s = FakeSession(COLL)
+        self.by = lambda u: self.s if u == "00ab" else None
+
+    def send(self, **msg):
+        return steward.receive(self.dir, json.dumps(dict(uid="00ab", **msg)), self.by)
+
+    def test_nothing_sent_is_not_judged(self):
+        c = steward.check(self.dir, self.s)
+        self.assertFalse(c["judged"])
+
+    def test_every_candidate_and_game_contact_needs_a_call(self):
+        self.send(candidates=["contact-1-2-100", "near_miss-3-4-200"], checked_until=400)
+        out = self.send(calls={"contact-1-2-100": {"t0": 100.0, "t1": 101.0, "car_ids": [1, 2], "call": "ri"}}, done=True)
+        self.assertTrue(any("near_miss-3-4-200" in m for m in out["missing"]))
+        out = self.send(calls={"near_miss-3-4-200": {"t0": 200.0, "t1": 200.5, "car_ids": [3, 4], "call": "none"}})
+        self.assertEqual(out["missing"], [])     # the contact at 3 s (start) is not asked for
+
+    def test_a_game_contact_outside_every_call_blocks(self):
+        self.send(candidates=[], checked_until=400, done=True)
+        self.assertTrue(any("game contact at 100.0" in m for m in steward.check(self.dir, self.s)["missing"]))
+
+    def test_scan_must_reach_the_end(self):
+        self.send(candidates=[], checked_until=200, done=True,
+                  calls={"c": {"t0": 100.0, "car_ids": [1, 2], "call": "none"}})
+        self.assertTrue(any("scanned until" in m for m in steward.check(self.dir, self.s)["missing"]))
+
+    def test_unknown_race_is_refused(self):
+        out = steward.receive(self.dir, json.dumps({"uid": "ffff"}), self.by)
+        self.assertFalse(out["ok"])
+
+    def test_message_round_trip(self):
+        import base64, zlib
+        d = base64.urlsafe_b64encode(zlib.compress(b'{"uid":"00ab"}')).decode().rstrip("=")
+        self.assertEqual(json.loads(steward.unpack(d))["uid"], "00ab")
+
+    def test_replay_gets_the_calls(self):
+        m = {"incidents": [{"t0": 100.0, "t1": 101.0, "drivers": [{"car": 1}, {"car": 2}]},
+                           {"t0": 300.0, "t1": 301.0, "drivers": [{"car": 5}, {"car": 6}]}]}
+        steward.hold(m)
+        self.assertEqual(m["incidents"][0]["drivers"][0]["verdict"], "Being judged")
+        steward.bundle_verdicts(m, {"x": {"t0": 100.2, "t1": 101.0, "car_ids": [1, 2], "call": "fault",
+                                          "at_fault": [{"car": 2, "sev": 5}], "why": "w"}})
+        self.assertEqual(m["incidents"][0]["verdict"]["at_fault"], 2)
+        self.assertEqual([d["verdict"] for d in m["incidents"][0]["drivers"]], ["Not at fault", "At fault"])
+        self.assertEqual(m["incidents"][1]["verdict"]["verdict"], "No further action")
+
+
+if __name__ == "__main__":
+    unittest.main()
