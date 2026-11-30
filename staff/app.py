@@ -930,6 +930,32 @@ def save_protests(edit):
         return out
 
 
+# GreMi 30 Nov 2026: every November incident was judged again, so the protests against the old calls are cleared
+# once. The old list is kept next to it (protests-before-<tag>.json); a new tag clears again.
+PROTESTS_CLEARED = "2026-11-30-rejudge"
+
+
+def clear_protests_once():
+    marker = PROTESTS_FILE.with_name("protests.cleared")
+    try:
+        if marker.read_text().strip() == PROTESTS_CLEARED:
+            return 0
+    except FileNotFoundError:
+        pass
+    with _protest_lock:
+        old = protests()
+        if PROTESTS_FILE.exists():
+            PROTESTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            PROTESTS_FILE.with_name(f"protests-before-{PROTESTS_CLEARED}.json").write_text(PROTESTS_FILE.read_text())
+            tmp = PROTESTS_FILE.with_suffix(".tmp")
+            tmp.write_text("[]")
+            tmp.replace(PROTESTS_FILE)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(PROTESTS_CLEARED)
+    print(f"staff page: cleared {len(old)} protests ({PROTESTS_CLEARED})", flush=True)
+    return len(old)
+
+
 def open_protests():
     return sum(p["status"] == "open" for p in protests())
 
@@ -2021,6 +2047,7 @@ def reload_on_change():
 
 
 def main():
+    clear_protests_once()
     threading.Thread(target=reload_on_change, daemon=True).start()
     threading.Thread(target=sync_decisions, daemon=True).start()   # grades made before this existed
     threading.Thread(target=backfill_loop, daemon=True).start()
