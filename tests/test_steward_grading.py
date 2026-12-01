@@ -4,7 +4,7 @@ import unittest
 
 from bot import steward_grading as S
 
-BATCH = {"stream": "1129a", "steward": True, "made": "2026-12-01", "title": "Stream 29 Nov · 5 steward calls I'm least sure about",
+BATCH = {"stream": "1129a", "steward": True, "approved": True, "made": "2026-12-01", "title": "Stream 29 Nov · 5 steward calls I'm least sure about",
          "incidents": [{"id": f"1129-AUT-0{n}", "sid": "8f4b", "pick": "unsure", "track": "Austria", "lap": 1,
                         "drivers": [{"car": 1, "name": "#8 Stepino81"}, {"car": 2, "name": "#4 EthanMoonski"}]} for n in range(1, 6)]}
 
@@ -14,6 +14,7 @@ class StewardGradingTest(unittest.TestCase):
         now = 1_800_000_000
         self.assertEqual([a for a, _ in S.todo({}, [BATCH], now, "2026-12-01")], ["post"])
         self.assertEqual(S.todo({}, [BATCH], now, "2026-12-09"), [])   # old batches are never posted
+        self.assertEqual(S.todo({}, [dict(BATCH, approved=False)], now, "2026-12-01"), [])   # never before GreMi saw it
         state = {"1129a": {"at": now}}
         self.assertEqual(S.todo(state, [BATCH], now + 3600, "2026-12-01"), [])
         self.assertEqual([a for a, _ in S.todo(state, [BATCH], now + S.WINDOW, "2026-12-02")], ["results"])

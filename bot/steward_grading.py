@@ -125,7 +125,7 @@ def todo(state, batches, now, today):
                 fresh = (time.mktime(time.strptime(today, "%Y-%m-%d")) - time.mktime(time.strptime(made, "%Y-%m-%d"))) <= FRESH_DAYS * 86400
             except ValueError:
                 fresh = False
-            if fresh and picks(b):
+            if fresh and picks(b) and b.get("approved"):   # GreMi, 1 Dec 2026: he sees the page before any Discord post
                 out.append(("post", b))
         elif not s.get("results") and now - s.get("at", now) >= WINDOW:
             out.append(("results", b))
