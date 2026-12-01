@@ -208,11 +208,18 @@ def parse_parts(inc, form):
             note = (form.get(f"p{n}_note_{k}") or "").strip()[:300]
             if note:
                 d["note"] = note
+            if per_driver_types(inc) and call in ("fault", "shared"):
+                dt = calls.read_type(form, f"p{n}_type_{k}")
+                if real and not dt:
+                    raise ValueError(f"incident {len(parts) + 1}: give {nm} a type")
+                if dt:
+                    d["type"] = dt
             drivers.append(d)
         if sum(d["call"] != "out" for d in drivers) < 2:
             raise ValueError(f"incident {len(parts) + 1}: at least two drivers must be involved")
         tags = [t for t in (form.get(f"p{n}_tag") or "").split("\n") if t in TAGS]
-        kind = calls.read_type(form, f"p{n}_type") or (None if real else "Not an incident")
+        kind = (calls.read_type(form, f"p{n}_type") or next((d["type"] for d in drivers if d.get("type")), None)
+                or (None if real else "Not an incident"))
         parts.append({"t0": t0, "t1": t1, "real": real, "drivers": drivers, "tags": tags, **({"kind": kind} if kind else {}),
                       "note": (form.get(f"p{n}_pnote") or "").strip()[:500]})
     return sorted(parts, key=lambda p: p["t0"])
@@ -276,10 +283,20 @@ def _start(i):
     return float(m.group(1)) if m else 0.0
 
 
+def per_driver_types(i):
+    """Steward picks (GreMi, 1 Dec 2026): every at-fault driver of a touch gets their own type, severity and note."""
+    return (i or {}).get("pick") == "unsure"
+
+
 def default_parts(i, g):
-    """The parts to show in the form: the grade's own, an old grade as one part, or one empty part."""
+    """The parts to show in the form: the grade's own, an old grade as one part, one empty part per touch
+    (steward picks), or one empty part."""
     if g and g.get("parts"):
         return g["parts"]
+    if not g and i.get("touches"):
+        return [{"t0": t["t0"], "t1": t["t1"], "real": None, "tags": [], "note": "",
+                 "drivers": [{"name": d["name"], "call": "clear" if d.get("car") in t.get("cars", []) else "out"} for d in i["drivers"]]}
+                for t in i["touches"]]
     t0 = _start(i)
     t1 = float(i.get("t1") or t0 + 15)
     if g:
@@ -309,8 +326,10 @@ def _part_html(i, n, p, e):
         x = by.get(d["name"], {})
         opts = "".join(f"<option value={c}{' selected' if x.get('call', 'clear') == c else ''}>{e(label)}</option>"
                        for c, label in CALLS.items())
+        dtype = (f"<td>{calls.type_select(e, f'p{n}_type_{k}', x.get('type')).replace(' required>', '>', 1)}</td>"
+                 if per_driver_types(i) else "")
         rows.append(f"<tr><td>{e(d['name'])}<div class=muted style='font-size:12px'>car {e(d.get('car', ''))}</div></td>"
-                    f"<td><select name=p{n}_call_{k}>{opts}</select></td>"
+                    f"<td><select name=p{n}_call_{k}>{opts}</select></td>{dtype}"
                     f"<td><input type=number name=p{n}_sev_{k} min=1 max=10 value='{e(x.get('severity', ''))}' style='width:64px' placeholder='1-10'></td>"
                     f"<td><input name=p{n}_note_{k} maxlength=300 value=\"{e(x.get('note', ''))}\" placeholder='note for this driver' style='width:100%'></td></tr>")
     tags = "".join(f"<label class=tag><input type=checkbox name=p{n}_tag value=\"{e(t)}\"{' checked' if t in (p.get('tags') or []) else ''}> {e(t)}</label>"
@@ -318,7 +337,9 @@ def _part_html(i, n, p, e):
     real = p.get("real")
     kind = p.get("kind") or i.get("type") or calls.guess_type((i.get("engine") or {}).get("rule"), (i.get("engine") or {}).get("why"))
     guessed = not p.get("kind") and bool(kind)
-    return (f"<fieldset class=part data-n={n}><legend><b>Incident <span class=pn>{n + 1}</span></b> "
+    per = per_driver_types(i)
+    head = "<tr><th>Driver</th><th>Call</th>" + ("<th>Type</th>" if per else "") + "<th>Severity</th><th>Note</th></tr>"
+    return (f"<fieldset class=part data-n={n}><legend><b>{'Touch' if per else 'Incident'} <span class=pn>{n + 1}</span></b> "
             f"<button type=button class=link onclick='rmPart(this)'>remove</button></legend>"
             f"<p>From <input name=p{n}_t0 value='{e(_clock_or_blank(p.get('t0')))}' required inputmode=decimal "
             f"pattern='\\s*(\\d+:[0-5]?\\d([.,]\\d+)?|\\d+([.,]\\d+)?)\\s*' placeholder='1:10.4' style='width:80px'> to "
@@ -327,8 +348,8 @@ def _part_html(i, n, p, e):
             f"<span class=muted>race timer, minutes:seconds as the incident viewer shows it (70 or 1:10 both work)</span></p>"
             f"<p><b>Real incident?</b> <label><input type=radio name=p{n}_real value=yes required{' checked' if real is True else ''}> Yes</label> "
             f"<label><input type=radio name=p{n}_real value=no{' checked' if real is False else ''}> No, just contact without consequence</label></p>"
-            f"<p><b>Type</b> <span>{calls.type_select(e, f'p{n}_type', kind, guessed)}</span></p>"
-            f"<div style='overflow-x:auto'><table class=drv><tr><th>Driver</th><th>Call</th><th>Severity</th><th>Note</th></tr>{''.join(rows)}</table></div>"
+            + ("" if per else f"<p><b>Type</b> <span>{calls.type_select(e, f'p{n}_type', kind, guessed)}</span></p>")
+            + f"<div style='overflow-x:auto'><table class=drv>{head}{''.join(rows)}</table></div>"
             f"<p class=muted style='font-size:12px'>Severity: 1 = tiny, 10 = wrecked a race on purpose. Give one to every driver at fault or sharing the blame; "
             f"each driver can get a different one. Shared blame costs half the points.</p>"
             f"<details><summary class=muted style='cursor:pointer'>Why? (reasons, optional)</summary><div>{tags}</div>"
@@ -444,6 +465,7 @@ def grade_html(g, e):
     out = e(verdict_of(g)) + (f" · sev {g['severity']}" if g.get("real") and not g.get("parts") else "")
     for n, p in enumerate(g.get("parts") or [], 1):
         drv = "; ".join(f"{e(d['name'])}: {e(CALLS.get(d['call'], d['call']).lower())}"
+                        + (f" ({e(d['type'])})" if d.get("type") else "")
                         + (f" {d['severity']}/10" if d.get("severity") and d["call"] in ("fault", "shared") else "")
                         + (f" <i>({e(d['note'])})</i>" if d.get("note") else "")
                         for d in p["drivers"] if d["call"] != "out")
@@ -510,6 +532,8 @@ def decisions(grades, owner_id):
     out = {}
     for _, incs in batches():
         for i in incs:
+            if i.get("pick") == "unsure":
+                continue   # GreMi, 1 Dec 2026: Claude reviews staff answers on steward calls and asks before changing a call
             s = summary(i, grades, owner_id)
             if not s["final"] or i["id"] in out:
                 continue
