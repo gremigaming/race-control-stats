@@ -379,7 +379,7 @@ def page(title, body, user=None, tab=""):
     if user:
         n = open_protests()
         # three groups (GreMi, 5 Nov 2026): what needs doing, running the races, and setup
-        groups = [("To do", [("protests", "Protests" + (f"<span class=badge>{n}</span>" if n else "")), ("grading", "Grading"),
+        groups = [("To do", [("protests", "Protests" + (f"<span class=badge>{n}</span>" if n else "")), ("steward", "Steward calls"), ("grading", "Grading"),
                              ("grading/learned", "What I learned")]),
                   ("Race control", [("races", "Races"), ("drivers", "Drivers"), ("prizes", "Prizes")]),
                   ("Admin", [("names", "Names"), ("members", "Members"), ("sr-settings", "SR settings"), ("log", "All changes")])]
@@ -1810,10 +1810,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, body)
             user = self.user()
             if not user:
-                login_to = "/login?next=" + urllib.parse.quote(self.path) if url.path == "/setup-action" else "/login"
+                login_to = "/login?next=" + urllib.parse.quote(self.path) if url.path in ("/setup-action", "/steward") else "/login"
                 msg = {"denied": "<p class='flash err'>That Discord account isn't on the staff list.</p>"}.get(q.get("m", [""])[0], "")
                 return self.send(200, page("Log in", f"<div class=login><h1>GreMi Gang staff</h1>{msg}"
                                            f"<p class=muted>For moderators only.</p><a class=btn href='{e(login_to)}'>Log in with Discord</a></div>"))
+            if url.path == "/steward":   # GreMi, 1 Dec 2026: staff grade the steward's least-sure calls
+                from staff import steward
+                html = steward.page(user, q, csrf_token(user), e)
+                if html is None:
+                    return self.send(200, page("Steward grading", "<p>No steward grading page yet.</p>", user, "steward"))
+                return self.send(200, html)
             if url.path == "/grading/export.json":
                 if not is_owner(int(user["id"])):
                     return self.send(403, page("Not allowed", "<p>Only the owner can export grades.</p>", user))
@@ -1893,10 +1899,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
                 left -= len(chunk)
 
+    def steward_answer(self):
+        """One staff answer on the steward grading page (JSON in, JSON out)."""
+        out = {"Content-Type": "application/json"}
+        try:
+            length = min(int(self.headers.get("Content-Length") or 0), 40000)
+            payload = json.loads(self.rfile.read(length).decode() or "{}")
+            user = self.user()
+            if not user or not hmac.compare_digest(str(payload.get("csrf", "")), csrf_token(user)):
+                return self.send(403, json.dumps({"ok": False, "message": "Not saved: log in again"}), out)
+            from staff import steward
+            return self.send(200, json.dumps({"ok": True, "message": steward.save(user, payload)}), out)
+        except ValueError as ex:
+            return self.send(400, json.dumps({"ok": False, "message": f"Not saved: {ex}"}), out)
+        except Exception as ex:
+            return self.send(500, json.dumps({"ok": False, "message": f"Not saved: {explain(ex)}"}), out)
+
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
         if url.path == "/api/protest-clip":
             return self.api_clip(urllib.parse.parse_qs(url.query))
+        if url.path == "/steward/answer":
+            return self.steward_answer()
         length = min(int(self.headers.get("Content-Length") or 0), 60000)
         multi = urllib.parse.parse_qs(self.rfile.read(length).decode())
         form = {k: v[0] for k, v in multi.items()}
@@ -1993,7 +2017,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "scope": "identify", "state": state})
         nxt = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("next", [""])[0]
         cookies = [f"staff_state={state}; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Lax"]
-        if nxt.startswith("/protest") or nxt.startswith("/setup-action"):  # a protest, or GreMi's setup buttons
+        if nxt.startswith(("/protest", "/setup-action", "/steward")):  # a protest, GreMi's setup buttons, steward grading
             cookies.append(f"staff_next={urllib.parse.quote(nxt, safe='')}; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Lax")
         if setup_back:  # GreMi opening the Setup manager: back to the site afterwards
             if not setup_back.startswith(SITE):
@@ -2019,7 +2043,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = is_owner(uid)
             return self.redirect(back + ("#setup-key=" + urllib.parse.quote(setup_key()) if ok else "#setup-denied"), clear)
         nxt = urllib.parse.unquote(self.cookie("staff_next") or "")
-        nxt = nxt if nxt.startswith("/protest") or nxt.startswith("/setup-action") else ""
+        nxt = nxt if nxt.startswith(("/protest", "/setup-action", "/steward")) else ""
         name = me.get("global_name") or me.get("username") or "Driver"
         age = f"Max-Age={SESSION_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"
         member = f"member={make_session(uid, name, 'member')}; {age}"
@@ -2033,7 +2057,8 @@ def reload_on_change():
     """The bot pulls main when new code arrives; start again when this file changed."""
     files = [pathlib.Path(__file__), pathlib.Path(__file__).with_name("grading.py"), pathlib.Path(__file__).with_name("sr_settings.py"),
              pathlib.Path(__file__).with_name("calls.py"), pathlib.Path(__file__).with_name("races.py"),
-             pathlib.Path(__file__).with_name("learned.py")]
+             pathlib.Path(__file__).with_name("learned.py"), pathlib.Path(__file__).with_name("steward.py"),
+             pathlib.Path(__file__).with_name("steward_page.html")]
     stamp = lambda: [f.stat().st_mtime if f.exists() else 0 for f in files]  # noqa: E731
     seen = stamp()
     while True:

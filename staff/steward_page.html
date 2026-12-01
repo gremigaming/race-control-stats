@@ -1,0 +1,277 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: race-control log, one strip per incident, sticky filter bar; my call on the left, your grade on the right */
+:root{
+  --bg:#f4f5f7;--panel:#ffffff;--ink:#16191f;--mute:#5d6573;--line:#dde1e7;--accent:#d2232a;--accent-ink:#fff;
+  --ok:#1f8a4c;--warn:#b7791f;--bad:#c53030;--chip:#eceff3;--sel:#16191f;--sel-ink:#fff;
+  --f-disp:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;--f-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--panel:#181b21;--ink:#e9ecf1;--mute:#98a1b0;--line:#2a2f38;--accent:#ff4d4f;--accent-ink:#fff;--ok:#4cc38a;--warn:#e3b341;--bad:#ff6b6b;--chip:#232831;--sel:#e9ecf1;--sel-ink:#0f1115;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1115;--panel:#181b21;--ink:#e9ecf1;--mute:#98a1b0;--line:#2a2f38;--accent:#ff4d4f;--accent-ink:#fff;--ok:#4cc38a;--warn:#e3b341;--bad:#ff6b6b;--chip:#232831;--sel:#e9ecf1;--sel-ink:#0f1115;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 60px}
+h1{font-family:var(--f-disp);font-weight:700;font-size:2rem;letter-spacing:.01em;margin:0;text-wrap:balance}
+.lede{color:var(--mute);max-width:68ch;margin:6px 0 0}
+.score{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:110px}
+.stat b{display:block;font-family:var(--f-disp);font-size:1.5rem;font-variant-numeric:tabular-nums}
+.stat span{font-size:.75rem;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:10px 0;margin-top:14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.grp>span{font-size:.7rem;color:var(--mute);text-transform:uppercase;letter-spacing:.07em;margin-right:2px}
+button{font:inherit;cursor:pointer}
+.f{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:.82rem}
+.f[aria-pressed="true"]{background:var(--sel);color:var(--sel-ink);border-color:var(--sel)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.race{font-family:var(--f-disp);font-weight:700;font-size:1.35rem;margin:26px 0 8px;display:flex;gap:10px;align-items:baseline}
+.race small{font-family:var(--f-body);font-weight:400;font-size:.85rem;color:var(--mute)}
+.inc{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);margin-bottom:10px}
+.inc.fault{border-left-color:var(--bad)}.inc.ri{border-left-color:var(--warn)}.inc.none{border-left-color:var(--ok)}
+@media (max-width:760px){.inc{grid-template-columns:minmax(0,1fr)}}
+.mine{padding:12px 14px;min-width:0}
+.yours{padding:12px 14px;border-left:1px solid var(--line);min-width:0;display:flex;flex-direction:column;gap:8px}
+@media (max-width:760px){.yours{border-left:0;border-top:1px solid var(--line)}}
+.top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.id{font-family:var(--f-mono);font-size:.8rem;color:var(--mute)}
+.time{font-family:var(--f-disp);font-weight:600;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.tag{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:4px;background:var(--chip);color:var(--mute)}
+.tag.new{background:var(--accent);color:var(--accent-ink)}
+.watch{margin-left:auto;font-size:.82rem;color:var(--accent);text-decoration:none;font-weight:600}
+.watch:hover{text-decoration:underline}
+.drivers{font-size:.85rem;color:var(--mute);margin:4px 0 8px}
+.verdict{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.call{font-family:var(--f-disp);font-weight:700;font-size:1.05rem}
+.sev{display:inline-flex;gap:2px;vertical-align:middle}
+.sev i{width:7px;height:12px;border-radius:1px;background:var(--line)}
+.sev i.on{background:var(--accent)}
+.sevn{font-family:var(--f-mono);font-size:.78rem;color:var(--mute)}
+.why{margin:0 0 6px;max-width:72ch}
+.eng{font-size:.82rem;color:var(--mute)}
+.eng b{color:var(--ink);font-weight:600}
+.conf{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.agree{display:flex;gap:6px;flex-wrap:wrap}
+.a{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:5px;padding:5px 12px;font-size:.85rem;font-weight:600}
+.a.y[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.a.n[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.a.u[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:#fff}
+.edit{display:grid;gap:6px}
+.edit[hidden]{display:none!important}
+label{font-size:.72rem;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:2px}
+select,input[type=number],textarea{font:inherit;font-size:.85rem;width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:5px 7px}
+textarea{min-height:52px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px}
+.who{display:flex;flex-wrap:wrap;gap:4px}
+.who label{display:inline-flex;gap:4px;align-items:center;text-transform:none;letter-spacing:0;font-size:.8rem;color:var(--ink);background:var(--chip);border-radius:4px;padding:2px 7px;margin:0;cursor:pointer}
+.saved{font-size:.75rem;color:var(--mute);min-height:1em}
+.how{margin:14px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:80ch}.how summary{cursor:pointer;font-weight:600}.how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:.88rem}
+.win{font-family:var(--f-mono);font-size:.8rem;color:var(--ink);background:var(--chip);border-radius:4px;padding:2px 8px;display:inline-block;margin:2px 0 6px}
+.sub{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:8px 0 2px}
+.tv{display:inline-block;font-weight:600;font-size:.78rem;border-radius:4px;padding:1px 7px;margin-right:4px}.tv.fault{background:var(--bad);color:#fff}.tv.ri{background:var(--warn);color:#fff}.tv.light{background:var(--ok);color:#fff}.tv.after{background:var(--chip);color:var(--ink)}
+.tl{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.84rem}
+.res{margin:0;padding-left:18px;font-size:.84rem;display:grid;gap:2px}
+.dsev{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.82rem;margin:0 0 6px}.dsev b{font-weight:600}
+.tedit{display:grid;gap:8px}.trow{display:grid;gap:4px;padding:6px 8px;border:1px solid var(--line);border-radius:5px}.tt{font-size:.8rem;font-family:var(--f-mono)}.tt .tv{font-family:var(--f-body)}.tsum{margin-top:6px;color:var(--ink)}
+.trow .row2{grid-template-columns:minmax(0,1fr) 70px}.pdrv{display:grid;gap:4px;padding:4px 0;border-top:1px dashed var(--line)}.pchk{display:inline-flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:.82rem;color:var(--ink);margin:0;cursor:pointer}.pchk.ri{color:var(--mute);border-top:1px dashed var(--line);padding-top:4px}.pdet{display:grid;gap:4px;padding-left:22px}.pnote{min-height:44px;font-size:.82rem}
+.ctx.upd{color:var(--ink);border-left:3px solid var(--accent);padding-left:8px}
+.ctx{font-size:.84rem;color:var(--mute);margin:4px 0}
+.status{font-size:.82rem;color:var(--mute);margin-top:8px}
+.empty{color:var(--mute);padding:20px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="wrap">
+  <p style="margin:0 0 8px"><a href="/" style="color:var(--mute)">← Staff page</a> <span style="color:var(--mute)">· logged in as __NAME__</span></p><h1>__TITLE__</h1>
+  <p class="lede">These are the calls from this stream that the AI steward is least sure about. Each card has the steward's call and the question it needs your opinion on. Open the incident viewer to watch it, then press Agree, Disagree or Not sure. On Disagree, give your own call per touch: tick each driver at fault and give that driver a type, a severity and a note on what he did at that moment. Your answers save as you go. Other staff can't see them; GreMi and Race Control can. Incidents you drove in are hidden for you. Nothing changes on the site until GreMi has looked at all answers.</p>
+  <details class="how"><summary>How to read my numbers</summary>
+  <ul>
+    <li><b>Starts / ends</b>: the incident starts 1 s before the first touch and ends when every car involved is back to normal (no slide over 10°, on track, at least 60% of its normal speed), at most 6 s after the last touch.</li>
+    <li><b>Touches</b>: every moment the two car outlines meet (2.55 m from the centre to the nose, 0.97 m to the side, calibrated on the game's own contact events), plus contacts the game logged where the outlines just miss.</li>
+    <li><b>Overlap</b>: how far the car behind has its nose past the tail of the car ahead. 0 m is nose to tail, 5.1 m is fully level. Under 1 m I call it nose to tail, 1 to 3 m half alongside, over 3 m alongside.</li>
+    <li><b>Moved +2.0 m towards</b>: in the last second before the touch, the car's sideways position on the track changed 2.0 m in the other car's direction. A minus number means it moved away.</li>
+    <li><b>Brake 100% (normal 0%)</b>: the brake pedal at the touch, and what that driver (or the field) normally uses at that spot.</li>
+    <li><b>Lost</b>: time lost over the next 700 m against the driver's own clean laps (lap 1 against the field's lap 1). P12 → P10: the driver's position 1 s before the incident starts and 3 s after it ends.</li>
+    <li><b>Per touch</b>: red = someone at fault for that touch, green = light touch, not an incident, amber = racing incident (nobody clearly at fault), grey = aftermath of an earlier contact. The incident's overall call sits at the top of each card.</li>
+    <li><b>Severity per touch</b> (test): every red touch gets its own severity. A driver's severity in the incident is his worst touch plus half of each of his other red touches (those extras add at most +2), rounded down, never above 10. The incident shows the highest driver total. Points (29 Nov, option D): sev 1 = 0, 2 = -0.5, 3 = -1, 4 = -3, 5 = -5, 6 = -8, 7 = -12, 8 = -18, 9 = -25, 10 = -35.</li>
+    <li><b>Corner numbers</b> count every braking corner from the start line (T1 is the first place the field brakes), so they can differ from the official names.</li>
+  </ul>
+</details>
+  <div class="score" id="score"></div>
+  <p class="status" id="status">Connecting to saved answers…</p>
+  <div class="bar" role="toolbar" aria-label="Filters">
+    <div class="grp" id="fRace"><span>Race</span></div>
+    <div class="grp" id="fKind"><span>Show</span></div>
+    <div class="grp" id="fAns"><span>Answer</span></div>
+  </div>
+  <div id="list"></div>
+</div>
+<script>
+let ITEMS = [];
+const CFG = __CFG__;
+const RACES = ["All"].concat(CFG.races);
+const KINDS = [['notnone','At fault + racing incidents'],['fault','At fault'],['ri','Racing incident'],['none','Not an incident'],['all','All']];
+const ANS = [['all','All'],['open','Not answered'],['yes','Agree'],['no','Disagree'],['unsure','Not sure']];
+const TYPES = ['Not an incident','Light touch','Racing incident','Aftermath (no blame)','Ghosted / no real touch','Not alongside enough (should back out)','Squeeze / no room left','Cut across / shortcut line','Turned in too early','Outbraking on the outside','Braked too early','Brake test','Weaving / chopping','Slipstream games','Reckless / dirty driving','Repeated contact','Rear-end','Moved across alongside','Moved across under braking','Moved across on the straight','Late lunge / divebomb','Pushed off','Unsafe rejoin','Lost control','Chain reaction (started it)','Hit a stopped car','Hit a slow car','Blocking / brake-check','Blocking (two moves)','Blocking / erratic braking','Braked early and moved under braking','Track limits','Track limits (passed off track)','Retaliation','Other'];
+const CALLS = [['fault','At fault'],['both','Both at fault'],['ri','Racing incident'],['none','Not an incident']];
+const CALLTXT = {fault:'at fault',both:'both at fault',ri:'Racing incident',none:'Not an incident'};
+let F = {race:'All',kind:'all',ans:'all'};
+try{ const s = JSON.parse(localStorage.getItem('steward-'+CFG.stream)||'null'); if(s) F = Object.assign(F,s); }catch(e){}
+let answers = {}; let db = null; let canWrite = true; 
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function engChanged(x){ return !!x.engdiff; }
+function myCall(x){
+  if (x.call==='fault' || x.call==='both') return esc(x.atfault.join(' + ')) + ' ' + (x.call==='both'?'both ':'') + 'at fault';
+  return CALLTXT[x.call];
+}
+const PTS={0:0,1:0,2:-0.5,3:-1,4:-3,5:-5,6:-8,7:-12,8:-18,9:-25,10:-35};
+function fmtPts(p){ return p===0?'0 pts':(p+' pts'); }
+function combine(sevs){ const s=[...sevs].sort((a,b)=>b-a); if(!s.length) return 0; let extra=0; for(const v of s.slice(1)) extra+=v/2; return Math.min(10,Math.floor(s[0]+Math.min(2,extra))); }
+function readTouches(x,el){ return x.touches.map((s,i)=>{ const per={}; const who=[];
+  el.querySelectorAll('[data-tw="'+x.id+'-'+i+'"]').forEach((c,j)=>{ if(!c.checked) return; const d=c.value; who.push(d);
+    const ty=el.querySelector('#tt-'+x.id+'-'+i+'-'+j), sv=el.querySelector('#ts-'+x.id+'-'+i+'-'+j), nt=el.querySelector('#tn-'+x.id+'-'+i+'-'+j);
+    per[d]={type:ty?ty.value:'', sev:sv&&sv.value!==''?Number(sv.value):null, note:nt?nt.value:''}; });
+  const big=who.map(d=>per[d]).filter(p=>p.sev!=null).sort((p,q)=>q.sev-p.sev)[0];
+  const rit=el.querySelector('#tr-'+x.id+'-'+i);
+  return {who, per, type: big?big.type:(who.length?(per[who[0]].type||''):(rit&&rit.checked?'Racing incident':'')), sev: big?big.sev:null}; }); }
+function derive(T){ const by={}; let big=null;
+  T.forEach(t=>{ (t.who||[]).forEach(w=>{ const p=(t.per||{})[w]||{sev:t.sev,type:t.type}; if(p.sev==null) return; (by[w]=by[w]||[]).push(p.sev); if(!big||p.sev>big.sev) big={sev:p.sev,type:p.type}; }); });
+  const parts=Object.entries(by).map(([d,s])=>({d,s,tot:combine(s)})).sort((a,b)=>b.tot-a.tot);
+  const call = parts.length>1?'both':parts.length?'fault':(T.some(t=>t.type==='Racing incident')?'ri':'none');
+  return {parts, call, atfault:parts.map(p=>p.d), type: big?big.type:(call==='ri'?'Racing incident':'Not an incident'), sev: parts.length?parts[0].tot:0}; }
+function yourTotal(x,el){ const o=el.querySelector('#tsum-'+x.id); if(!o) return; const T=readTouches(x,el); if(!T.some(q=>q.who.length||q.type||q.sev!=null)){ o.textContent=''; return; } const D=derive(T);
+  o.textContent = D.parts.length ? 'Your incident: '+D.parts.map(p=>p.d+' '+p.s.join(' + ')+(p.s.length>1?' → '+p.tot:'')+' ('+fmtPts(PTS[p.tot])+')').join(' · ')+' · '+D.type+' · severity '+D.sev+'/10'
+    : 'Your incident: '+(D.call==='ri'?'Racing incident':'Not an incident')+' (nobody at fault on any touch)'; }
+function touchRow(x,s,i,a){ let t=(a.touches||[])[i]; if(t&&typeof t.who==='string') t={...t,who:t.who?[t.who]:[]};
+  const has=q=>q&&((q.who||[]).length||q.type||q.sev!=null);
+  if(!has(t)){ if(a.agree==='no' && a.call && !(a.touches||[]).some(has)) t={who:[],per:{}}; else { const per={}; (s.who||[]).forEach(d=>per[d]={type:(s.pertype&&s.pertype[d])||s.type||'',sev:(s.persev&&s.persev[d]!=null)?s.persev[d]:(s.sev??null),note:''}); t={who:s.who||[],per}; } }
+  const per=t.per||{}; (t.who||[]).forEach(d=>{ if(!per[d]) per[d]={type:t.type||'',sev:t.sev??null,note:''}; });
+  const pair=s.pair&&s.pair.length?s.pair:x.drivers;
+  const drv=pair.map((d,j)=>{ const on=(t.who||[]).includes(d), p=per[d]||{type:'',sev:null,note:''};
+    return `<div class="pdrv"><label class="pchk"><input type="checkbox" data-tw="${x.id}-${i}" data-j="${j}" value="${esc(d)}" ${on?'checked':''}>${esc(d)} at fault</label>
+      <div class="pdet" ${on?'':'hidden'}><div class="row2"><select id="tt-${x.id}-${i}-${j}" aria-label="${esc(d)} type"><option value=""></option>${TYPES.map(y=>`<option ${p.type===y?'selected':''}>${esc(y)}</option>`).join('')}</select><input type="number" min="0" max="10" id="ts-${x.id}-${i}-${j}" aria-label="${esc(d)} severity" placeholder="sev" value="${p.sev??''}"></div>
+      <textarea id="tn-${x.id}-${i}-${j}" class="pnote" placeholder="What ${esc(d)} did wrong at this moment">${esc(p.note||'')}</textarea></div></div>`; }).join('');
+  return `<div class="trow"><div class="tt">${i+1}. ${esc(s.txt.split(/[–\s]/)[0].replace(/:$/,''))} <span class="tv ${s.v}">${esc(s.v==='fault'?'AI: '+(s.persev?Object.entries(s.persev).map(([d,v])=>d+' sev '+v).join(', '):(s.who||[]).join(' + ')+' sev '+s.sev):s.v==='light'?'AI: light touch':s.v==='ri'?'AI: racing incident':'AI: no blame')}</span></div>
+    ${drv}<label class="pchk ri"><input type="checkbox" id="tr-${x.id}-${i}" ${(!(t.who||[]).length&&t.type==='Racing incident')?'checked':''}>Nobody at fault: racing incident</label></div>`; }
+function sevBar(n){ let h='<span class="sev" aria-hidden="true">'; for(let i=1;i<=10;i++) h+='<i class="'+(i<=n?'on':'')+'"></i>'; return h+'</span> <span class="sevn">'+n+'/10</span>'; }
+function chips(){
+  const mk=(id,opts,key)=>{const g=document.getElementById(id); g.querySelectorAll('button').forEach(b=>b.remove());
+    opts.forEach(o=>{const [v,l]=Array.isArray(o)?o:[o,o]; const b=document.createElement('button'); b.className='f'; b.textContent=l; b.setAttribute('aria-pressed',F[key]===v); b.onclick=()=>{F[key]=v; try{localStorage.setItem('steward-'+CFG.stream,JSON.stringify(F))}catch(e){} chips(); render();}; g.appendChild(b);});};
+  mk('fRace',RACES,'race'); mk('fKind',KINDS,'kind'); mk('fAns',ANS,'ans');
+}
+function score(){
+  const a = ITEMS.map(x=>answers[x.id]).filter(Boolean);
+  const y=a.filter(v=>v.agree==='yes').length, n=a.filter(v=>v.agree==='no').length, u=a.filter(v=>v.agree==='unsure').length;
+  const pct = (y+n)? Math.round(100*y/(y+n))+'%' : '–';
+  document.getElementById('score').innerHTML =
+    `<div class="stat"><b>${ITEMS.length}</b><span>Incidents</span></div>`+
+    `<div class="stat"><b>${a.length}</b><span>Answered</span></div>`+
+    `<div class="stat"><b>${y}</b><span>Agree</span></div>`+
+    `<div class="stat"><b>${n}</b><span>Disagree</span></div>`+
+    `<div class="stat"><b>${u}</b><span>Not sure</span></div>`+
+    `<div class="stat"><b>${pct}</b><span>You agree</span></div>`;
+}
+function visible(x){
+  if (F.race!=='All' && x.race!==F.race) return false;
+  if (F.kind==='changed'){ if(!engChanged(x)) return false; }
+  else if (F.kind==='notnone'){ if(x.kind==='none') return false; }
+  else if (F.kind!=='all' && x.kind!==F.kind) return false;
+  const a = answers[x.id];
+  if (F.ans==='open' && a) return false;
+  if (['yes','no','unsure'].includes(F.ans) && (!a || a.agree!==F.ans)) return false;
+  return true;
+}
+function render(){
+  score();
+  const L = document.getElementById('list'); L.innerHTML='';
+  let any=false;
+  for (const race of RACES.slice(1)){
+    const xs = ITEMS.filter(x=>x.race===race && visible(x)); if(!xs.length) continue; any=true;
+    const h=document.createElement('div'); h.className='race'; h.innerHTML=esc(race)+' <small>'+xs.length+' shown</small>'; L.appendChild(h);
+    xs.forEach(x=>L.appendChild(card(x)));
+  }
+  if(!any){ const e=document.createElement('p'); e.className='empty'; e.textContent='Nothing matches these filters.'; L.appendChild(e); }
+}
+function card(x){
+  const a = answers[x.id]||{};
+  const el=document.createElement('article'); el.className='inc '+(x.call==='both'?'fault':x.call); el.id=x.id;
+  const kindTag = x.engdiff?'<span class="tag new">Differs from engine</span>':'';
+  el.innerHTML = `<div class="mine">
+    <div class="top"><span class="id">${x.id}</span><span class="time">${esc(x.start)}</span>${kindTag}<a class="watch" href="${esc(x.link)}" target="_blank" rel="noopener">Incident viewer ↗</a>${x.replay?`<a class="watch" style="margin-left:12px" href="${esc(x.replay)}" target="_blank" rel="noopener">Expected lines ↗</a>`:''}</div>
+    <div class="drivers">${x.drivers.map(esc).join(' · ')}</div>
+    <div class="verdict"><span class="call">${myCall(x)}</span>${x.drv&&x.drv.length?sevBar(x.isev)+' <span class="sevn">'+fmtPts(x.ipts)+'</span>':''}</div>
+    ${x.drv&&x.drv.length?`<div class="dsev">${x.drv.map(d=>`<span><b>${esc(d.name)}</b> ${d.sevs.join(' + ')}${d.sevs.length>1?' → '+d.total:''} · ${fmtPts(d.pts)}</span>`).join('')}</div>`:''}
+    <div class="verdict"><span class="tag">${esc(x.type)}</span><span class="conf">${esc(x.conf)}</span></div>
+    <div class="win">${x.kind==='noncontact'?'Window':'Starts'} ${esc(x.start)} · ends ${esc(x.end)}${x.kind==='noncontact'?' · no contact':' · '+x.ntouch+' touch'+(x.ntouch===1?'':'es')}</div>
+    <div class="sub">AI steward reasoning</div>
+    <p class="why">${esc(x.reason)}</p>
+    ${x.ask?`<p class="ctx upd"><b>Question for you (${esc(x.group)}):</b> ${esc(x.ask)}</p>`:''}${x.upd?`<p class="ctx upd"><b>Note:</b> ${esc(x.upd.replace(/^(Changed after (your Monza notes|MON-[0-9]+ and MON-[0-9]+)( \([^)]*\))?: |Type changed: |Severity 2 to 3 after your Monza grades: )/,''))}</p>`:''}
+    ${x.context?`<p class="ctx">${esc(x.context)}</p>`:''}
+    ${x.touches.length?`<div class="sub">Touches, each with the AI verdict</div><ol class="tl">${x.touches.map(s=>`<li><span class="tv ${s.v}">${esc(s.label)}${s.sev&&!s.persev?' · sev '+s.sev:''}</span>${s.v==='fault'?' <span class="tag">'+esc(s.type)+'</span>':''} ${esc(s.txt)}</li>`).join('')}</ol>`:''}
+    ${x.also&&x.also.length?`<p class="ctx">Also at fault inside this window (smaller, see touches): ${x.also.map(esc).join(', ')}</p>`:''}
+    ${x.results.length?`<div class="sub">What it cost each car</div><ul class="res">${x.results.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}
+    
+  </div>
+  <div class="yours">
+    <div class="agree">
+      <button class="a y" aria-pressed="${a.agree==='yes'}" data-v="yes">Agree</button>
+      <button class="a n" aria-pressed="${a.agree==='no'}" data-v="no">Disagree</button>
+      <button class="a u" aria-pressed="${a.agree==='unsure'}" data-v="unsure">Not sure</button>
+    </div>
+    <div class="edit" ${a.agree==='no'?'':'hidden'}>
+      ${x.touches.length?`<div><label>Your call per touch: tick each driver at fault, then give that driver's type, severity and a note on what he did at that moment</label><div class="tedit">${x.touches.map((s,i)=>touchRow(x,s,i,a)).join('')}</div><div class="sevn tsum" id="tsum-${x.id}"></div>${a.agree==='no'&&a.call&&!(a.touches||[]).some(q=>q&&((Array.isArray(q.who)?q.who.length:q.who)||q.type||q.sev!=null))?`<p class="ctx">Your earlier answer: ${esc((a.atfault||[]).join(' + ')||a.call)} · ${esc(a.type||'')} · sev ${a.sev??'–'}. Fill the touches to replace it.</p>`:''}</div>`:`<div><label for="c-${x.id}">Your call</label><select id="c-${x.id}">${CALLS.map(([v,l])=>`<option value="${v}" ${(a.call||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div><label>Who is at fault</label><div class="who">${x.drivers.map((d,i)=>`<label><input type="checkbox" id="w-${x.id}-${i}" value="${esc(d)}" ${(a.atfault||[]).includes(d)?'checked':''}>${esc(d)}</label>`).join('')}</div></div>
+      <div class="row2"><div><label for="t-${x.id}">Type</label><select id="t-${x.id}"><option value=""></option>${TYPES.map(t=>`<option ${a.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+      <div><label for="s-${x.id}">Severity</label><input type="number" min="0" max="10" id="s-${x.id}" value="${a.sev??''}"></div></div>`}
+    </div>
+    <div><label for="n-${x.id}">Note</label><textarea id="n-${x.id}" placeholder="Why, or what I missed">${esc(a.note||'')}</textarea></div>
+    <div class="saved" id="sv-${x.id}">${a.agree?'Saved':''}</div>
+  </div>`;
+  const edit = el.querySelector('.edit');
+  el.querySelectorAll('.a').forEach(b=>b.onclick=()=>{ const v=b.dataset.v; el.querySelectorAll('.a').forEach(o=>o.setAttribute('aria-pressed',o===b)); edit.hidden = v!=='no'; save(x,el,v); });
+  el.querySelectorAll('input[data-tw]').forEach(c=>c.addEventListener('change',()=>{ const d=c.closest('.pdrv').querySelector('.pdet'); if(d) d.hidden=!c.checked; }));
+  el.querySelectorAll('select,input,textarea').forEach(i=>i.addEventListener('change',()=>{save(x,el); yourTotal(x,el);}));
+  yourTotal(x,el);
+  return el;
+}
+const pending = {};
+async function save(x,el,agree){
+  const cur = answers[x.id]||{};
+  const body = {
+    agree: agree || cur.agree || '',
+    call: el.querySelector('#c-'+x.id)?.value||'',
+    atfault: [...el.querySelectorAll('.who input:not([data-tw]):checked')].map(i=>i.value),
+    type: el.querySelector('#t-'+x.id)?.value||'',
+    sev: (el.querySelector('#s-'+x.id)?.value??'')===''?null:Number(el.querySelector('#s-'+x.id).value),
+    note: el.querySelector('#n-'+x.id).value,
+    touches: readTouches(x,el),
+    at: new Date().toISOString()
+  };
+  const tHas=body.touches.some(q=>q.who.length||q.type||q.sev!=null);
+  if (x.touches.length && !tHas){ body.call=cur.call||''; body.atfault=cur.atfault||[]; body.type=cur.type||''; body.sev=cur.sev??null; }
+  if (x.touches.length && tHas){ const D=derive(body.touches); body.call=D.call; body.atfault=D.atfault; body.type=D.type; body.sev=D.sev; }
+  if (body.agree!=='no'){ body.call=''; body.atfault=[]; body.type=''; body.sev=null; body.touches=[]; }
+  answers[x.id]=body; score();
+  const sv = el.querySelector('#sv-'+x.id);
+  sv.textContent='Saving…';
+  if (pending[x.id]) { pending[x.id].next = body; return; }
+  pending[x.id] = {};
+  let b = body;
+  while (b){
+    try{
+      const r = await fetch('/steward/answer', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
+        body: JSON.stringify({csrf: CFG.csrf, stream: CFG.stream, id: x.id, answer: b})});
+      const j = await r.json().catch(()=>({}));
+      sv.textContent = r.ok && j.ok ? 'Saved' : (j.message || 'Not saved, try again (log in again if this keeps happening)');
+    } catch(e){ sv.textContent='Not saved, try again'; }
+    b = pending[x.id].next; pending[x.id].next = null;
+  }
+  delete pending[x.id];
+}
+chips();
+ITEMS = CFG.items; answers = CFG.answers || {};
+render();
+document.getElementById('status').textContent = ITEMS.length ? 'Your answers save automatically.' : 'Nothing to grade for this stream.';
+</script>
+</html>
