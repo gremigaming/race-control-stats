@@ -105,3 +105,13 @@ class SuggestTests(unittest.TestCase):
     def test_at_most_n(self):
         many = [f"Driver{i}" for i in range(40)]
         self.assertEqual(len(links.suggest("driver", many)), 5)
+
+
+class TipsPictureTests(unittest.TestCase):
+    def test_picture_url(self):
+        index = {"drivers": {"TTV/GreMi_Gaming": {"picture": "tips/ttv-gremi-gaming-cf3a67.png", "hash": "abc"}}}
+        url = links.TIPS_BASE + "tips/ttv-gremi-gaming-cf3a67.png?h=abc"
+        self.assertEqual(links.tips_picture(index, "TTV/GreMi_Gaming"), url)
+        self.assertEqual(links.tips_picture(index, " ttv/gremi_gaming"), url)
+        self.assertIsNone(links.tips_picture(index, "DDRK"))
+        self.assertIsNone(links.tips_picture(None, "DDRK"))

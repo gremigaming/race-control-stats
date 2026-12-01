@@ -3,6 +3,7 @@ by name every few minutes, and the SR rank roles. The matching and storage
 live in bot/links.py. The championship and safety rating pictures in their
 channels come from leaderboard_post.py."""
 import asyncio
+import io
 import logging
 import re
 import time
@@ -34,6 +35,7 @@ GROUP_SIZE = 25  # names per letter group, so each group usually fits one dropdo
 store = L.Links()
 CLICKS = []  # more async fn(interaction) for buttons elsewhere (bot/giveaway.py)
 safety = {"data": None, "at": 0}
+tips = {"data": None, "at": 0}
 
 
 async def load(cache, url):
@@ -53,6 +55,24 @@ async def load(cache, url):
 async def fetch_safety():
     """{driver: entry} from the site's safety.json."""
     return L.drivers_of(await load(safety, L.SAFETY_URL))
+
+
+async def tips_url(name):
+    """The picture URL of a driver's tips card, or None."""
+    return L.tips_picture(await load(tips, L.TIPS_URL), name)
+
+
+async def download(url):
+    """The bytes at url, or None."""
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as s:
+            async with s.get(url) as r:
+                if r.status == 200:
+                    return await r.read()
+                log.warning("%s: %s", url, r.status)
+    except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+        log.warning("%s not loaded: %s", url, e)
+    return None
 
 
 def names_of(member):
@@ -464,6 +484,37 @@ def setup(bot, guild_id):
         await interaction.response.defer(thinking=True)
         drivers = await fetch_safety()
         await interaction.followup.send(line_for(link["driver"], drivers))
+
+    @tree.command(name="dt", description="Show a driver's driving tips", guild=server)
+    @app_commands.describe(driver="Driver name (yours if empty)")
+    @app_commands.autocomplete(driver=driver_choices)
+    async def dt(interaction: discord.Interaction, driver: Optional[str] = None):
+        if not driver:
+            link = store.get(interaction.user.id)
+            if not link:
+                await interaction.response.send_message(
+                    "You're not linked to a driver yet. Use /link to pick your name, or try /dt with a driver name.",
+                    ephemeral=True)
+                return
+            driver = link["driver"]
+        await interaction.response.defer(thinking=True)
+        drivers = await fetch_safety()
+        name = next((n for n in drivers if n.lower() == driver.strip().lower()), None)
+        if not name:
+            close = L.suggest(driver, list(drivers))
+            name = close[0] if len(close) == 1 and L.is_name(driver, close[0]) else None
+        shown = discord.utils.escape_markdown(name or driver)
+        url = await tips_url(name) if name else None
+        picture = await download(url) if url else None
+        if not picture:
+            await interaction.followup.send(
+                f"No driving tips picture for **{shown}** yet." + (
+                    f" See the personal SR page: <{L.personal_url(name)}>" if name else
+                    " Pick a name from the list."), ephemeral=True)
+            return
+        await interaction.followup.send(
+            f"**{shown}**: driving tips · <{L.personal_url(name)}>",
+            file=discord.File(io.BytesIO(picture), filename="driving-tips.png"))
 
     bot.sr_tree = tree
 

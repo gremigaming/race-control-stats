@@ -22,6 +22,9 @@ from bot.replies import plain
 PATH = pathlib.Path(os.environ.get("RACE_CONTROL_LINKS", "/var/lib/race-control/links.json"))
 SAFETY_URL = "https://gremigaming.github.io/race-stats/league/safety.json"
 SITE_URL = "https://gremigaming.github.io/race-stats/all/safety"
+# Driving tips pictures for /dt, drawn by race-stats scripts/discord-tips.mjs in every site build
+TIPS_BASE = "https://gremigaming.github.io/race-stats/discord/"
+TIPS_URL = TIPS_BASE + "tips.json"
 HIDDEN = re.compile(r" #\d+$")  # AI and hidden names, e.g. "Ferrari '26 #28"
 
 # Same ranks and colours as the site (src/league/safety.ts)
@@ -219,3 +222,13 @@ def wanted_roles(links, drivers):
         d = drivers.get(v["driver"])
         out[int(uid)] = rank_of(d["sr"]) if d and not d.get("banned") else None
     return out
+
+
+def tips_picture(index, name):
+    """The picture URL of a driver's tips card from tips.json, or None (any letter case)."""
+    drivers = (index or {}).get("drivers") or {}
+    entry = drivers.get(name) or next(
+        (v for k, v in drivers.items() if k.lower() == (name or "").strip().lower()), None)
+    if not entry or not entry.get("picture"):
+        return None
+    return f"{TIPS_BASE}{entry['picture']}?h={entry.get('hash', '')}"
