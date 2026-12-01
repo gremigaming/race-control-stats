@@ -54,6 +54,15 @@ def watch_at(x):
     return float(m.group(1)) if m else None
 
 
+def incident_ref(src):
+    """{id, sid} of an incidents.json entry, SR item or grading pick: the incident's id and its race's session uid."""
+    if not isinstance(src, dict):
+        return {}
+    inc = src.get("inc") if isinstance(src.get("inc"), dict) else {}
+    iid = inc.get("id") or (src.get("id") if re.match(r"^\d{4}-[A-Z]{3}", str(src.get("id") or "")) else None)
+    return {k: v for k, v in (("id", iid), ("sid", src.get("sid") or inc.get("sid"))) if v}
+
+
 def viewer_url(file, lap=None, names=(), at=None, src=None):
     """The incident viewer at this incident. src = the SR item / incident / grading pick: its race viewer
     link names the race (recording) and the contact (time + car slots), the same identity the SR page and the
@@ -64,6 +73,13 @@ def viewer_url(file, lap=None, names=(), at=None, src=None):
         at = watch_at(src)
     f = file if file.endswith(".json") else file + ".json"
     q = ""
+    # GreMi, 1 Dec 2026: every incident has one id (race-stats scripts/telemetry/incident_ids.py, 1128-SIL2-05);
+    # the viewer opens exactly that incident, the rest is only the fallback for data without one
+    ref = incident_ref(src)
+    if ref.get("id"):
+        q += "id=" + urllib.parse.quote(ref["id"]) + "&"
+    if ref.get("sid"):
+        q += "sid=" + urllib.parse.quote(ref["sid"]) + "&"
     rec = re.search(r"/race/([^/?#]+)", link)
     if rec:
         q += "rec=" + urllib.parse.quote(urllib.parse.unquote(rec.group(1))) + "&"
@@ -252,7 +268,7 @@ def incident_rows(file, sr=None, data=None):
                     if (d["fix"] or {}).get("call", {}).get("severity")), None) or engine_sev(i, drivers)
         guessed = not kind
         kind = kind or calls.guess_type(None, " ".join(d["why"] or "" for d in drivers))
-        rows.append({"file": file, "t": t, "inc": inc, "lap": i.get("lap"), "where": i.get("where") or "Contact", "sev": sev,
+        rows.append({"file": file, "t": t, "inc": inc, "code": incident_ref(i).get("id"), "lap": i.get("lap"), "where": i.get("where") or "Contact", "sev": sev,
                      "kind": kind, "guessed": guessed and bool(kind), "weather": i.get("weather"),
                      "viewer": viewer_url(file, i.get("lap"), [d["name"] for d in drivers], src=i), "drivers": drivers,
                      "staff": any(d["fix"] for d in drivers)})

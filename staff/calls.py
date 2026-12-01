@@ -404,7 +404,9 @@ def incident_editor(e, row, csrf, back, scale=None, addable=None, action="/incid
                    f"<input type=number name=pts_add step=0.5 min=-50 max=10 placeholder='points by hand' style='width:110px'></details>")
     sev = row.get("sev")
     head = (f"<b>{e(row['where'])}</b>{' · lap ' + e(row['lap']) if row.get('lap') else ''}"
-            + (f" · <span class=muted>engine severity {e(row['sev'])}</span>" if row.get("sev") not in (None, "") else "")
+            + (f" · <span class=mono title='This incident&#39;s id: the same incident in the incident viewer and on the SR pages'>#{e(row['code'])}</span>"
+               if row.get("code") else "")
+            + (f" · <span class=muted>severity {e(row['sev'])}</span>" if row.get("sev") not in (None, "") else "")
             + weather_badge(e, row.get("weather"))
             + (" <span class=tag>staff call</span>" if row.get("staff") else "")
             + (f" <a href=\"{e(row['viewer'])}\" target=_blank rel=noopener class=btn style='padding:2px 8px;margin-left:6px'>▶ incident viewer</a>"
