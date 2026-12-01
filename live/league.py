@@ -129,7 +129,7 @@ async def receive(ws, data_dir):
         raise
 
 
-LEAGUE_CODE = 8   # bump to make the live server rebuild its league data after a change here
+LEAGUE_CODE = 9   # bump to make the live server rebuild its league data after a change here
 
 
 def _head(checkout):
@@ -306,16 +306,8 @@ def rebuild(data_dir, status, note):
             raise
         except Exception as ex:
             print("live steward calls not applied:", ex, flush=True)
-    try:
-        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, env, "safety rating",
-             abortable=True)
-    except RuntimeError as ex:   # a new SR rule set that crashes here must not stop live publishing
-        if env["SR_RULES"] == "v2.2":
-            raise
-        note(f"SR {env['SR_RULES']} failed, published with v2.2 instead: {ex}")
-        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, dict(env, SR_RULES="v2.2"),
-             "safety rating v2.2", abortable=True)
-    # Performance Rating (GreMi, 25 Nov 2026), the same step as the site build. A failure here only
+    # Performance Rating (GreMi, 25 Nov 2026), the same step as the site build. Before the SR: the repeat-habit
+    # multiplier (race-stats scripts/sr_habit.py) works out the driving tips, and some of them use it. A failure here only
     # leaves the previous performance.json out of this generation; it must not stop live publishing.
     if os.path.exists(os.path.join(checkout, "scripts", "performance_rating.py")):
         try:
@@ -325,6 +317,15 @@ def rebuild(data_dir, status, note):
             raise
         except Exception as ex:
             print("performance rating not built:", ex, flush=True)
+    try:
+        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, env, "safety rating",
+             abortable=True)
+    except RuntimeError as ex:   # a new SR rule set that crashes here must not stop live publishing
+        if env["SR_RULES"] == "v2.2":
+            raise
+        note(f"SR {env['SR_RULES']} failed, published with v2.2 instead: {ex}")
+        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, dict(env, SR_RULES="v2.2"),
+             "safety rating v2.2", abortable=True)
     # Monthly clean driving prizes (GreMi, 30 Nov 2026), the same step as the site build: standings,
     # lottery tickets and drawn results (race-stats races/prizes.json). A failure only leaves it out.
     if os.path.exists(os.path.join(checkout, "scripts", "prizes.py")):

@@ -73,6 +73,22 @@ GROUPS = [
         ("window_weights", [1.0, 0.8, 0.6, 0.4, 0.2], 0, 1, "list", "Weight of each step, newest first",
          "comma-separated; window = races per step x number of weights"),
     ]),
+    ("Repeat habits", "An incident one of the driver's top 3 driving tips warned about costs extra, on top of the SR tier "
+     "and the dirty streak (GreMi 1 Dec 2026). The incident viewer keeps the normal penalty.", [
+        ("habit_on", True, None, None, "bool", "Repeat-habit multiplier on", ""),
+        ("habit_past", False, None, None, "bool", "Also races before the tips went live (30 Nov)",
+         "off: only races at least the hours below after a tip showed"),
+        ("habit_hours", 24.0, 0, 720, "num", "Tip on the SR page at least (hours)", ""),
+        ("habit_races", 40, 1, 200, "int", "Counted in the driver's last ... races", "this race included"),
+        ("habit_step1", 3, 1, 100, "int", "Races with the habit for the first step", ""),
+        ("habit_x1", 1.25, 1, 10, "num", "First step multiplier", ""),
+        ("habit_step2", 6, 1, 100, "int", "Races with the habit for the second step", ""),
+        ("habit_x2", 1.5, 1, 10, "num", "Second step multiplier", ""),
+        ("habit_fixed_races", 10, 1, 100, "int", "Habit fixed: races in a row without it", "no dirty race in between"),
+        ("habit_fixed_streams", 2, 1, 20, "int", "Habit fixed: over at least ... streams", ""),
+        ("habit_fixed_bonus", 2.0, 0, 50, "num", "Habit fixed: SR bonus",
+         "once; its repeat-habit extras in counted races are given back too"),
+    ]),
     ("Staff alerts", "A driver gets flagged for the mods when they lose this much.", [
         ("kick_race", 30.0, 1, 1000, "num", "Kick line, one race", ""),
         ("kick_stream", 60.0, 1, 1000, "num", "Kick line, one stream", ""),
