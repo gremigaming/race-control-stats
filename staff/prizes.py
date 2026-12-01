@@ -95,8 +95,12 @@ def checks(h, m, cfg_month):
     out.append((m["status"] != "live", "Month is over", f"ends {fmt_time(end)}" if m["status"] == "live" else
                 (f"last race {race_label(m['lastRace'])}" if m.get("lastRace") else "")))
     being, unjudged = m["checks"].get("beingJudged", []), m["checks"].get("unjudged", [])
+    # Races without a recording can't be judged; their incidents are dropped on purpose (GreMi, 30 Nov 2026),
+    # so they're only mentioned here and don't block the draw (GreMi, 1 Dec 2026).
+    no_rec = m["checks"].get("noRecording", [])
+    note = f"; {len(no_rec)} without a recording, incidents dropped: {', '.join(race_label(f) for f in no_rec)}" if no_rec else ""
     out.append((not being and not unjudged, f"Every {m['label'].split()[0]} race judged",
-                "no open incidents" if not being and not unjudged else
+                ("no open incidents" + note) if not being and not unjudged else
                 "; ".join([f"{race_label(f)} still being judged" for f in being]
                           + [f"{race_label(f)} has no recording" for f in unjudged])))
     n = h["open_protests"]()
