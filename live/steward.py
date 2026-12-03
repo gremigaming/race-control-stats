@@ -155,7 +155,8 @@ def fire(s, note):
         return False
     m = s.manifest()
     text = json.dumps({"race_uid": uid, "track": m["track"], "laps": m["laps"], "started": m["started"],
-                       "server": "https://live.gremigaming.com"})
+                       "server": "https://live.gremigaming.com",
+                       "steward_token": TOKEN})   # the routine uses it to read the race and send calls
     req = urllib.request.Request(FIRE_URL, data=json.dumps({"text": text}).encode(), method="POST", headers={
         "Authorization": f"Bearer {FIRE_TOKEN}", "Content-Type": "application/json",
         "anthropic-version": "2023-06-01", "anthropic-beta": FIRE_BETA})
