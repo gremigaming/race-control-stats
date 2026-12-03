@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-11-29",
+  "date": "2026-12-03",
   "already_sent": false,
-  "news": "George Russell snatched Qatar pole from Mercedes team-mate Kimi Antonelli, who had topped all three practice sessions, while Isack Hadjar outqualified Max Verstappen.",
-  "source": "https://www.formula1.com/en/latest/article/russell-seizes-pole-position-for-qatar-grand-prix-ahead-of-antonelli-and-norris.35eDWSp6CLyv0Nmq5zxhXi",
-  "topic": "Antonelli was fastest in every Qatar practice, then Russell took pole by a tenth, and Hadjar beat Verstappen in the other Red Bull. Ask chat: who wins the Qatar GP today, and is Hadjar beating Max a one-off or a warning?",
-  "line_a": "🚨 RUSSELL STEALS QATAR POLE?! 😱 ANTONELLI ROBBED 🔥👀",
-  "line_b": "🧼 CLEAN DRIVERS ONLY 😤 50+ SR. ARE YOU NEXT? 🏁👀",
+  "news": "Red Bull and McLaren head into Sunday's Abu Dhabi finale level on 456 points for P3 in the constructors' standings, with Red Bull ahead only on countback.",
+  "source": "https://www.skysports.com/f1/news/13618731/how-red-bull-mclaren-are-in-abu-dhabi-gp-showdown-over-third-place-in-constructors-championship-in-f1-2026s-final-race",
+  "topic": "Red Bull and McLaren are dead level on 456 points for third with one race left, and Red Bull only lead on wins (4 to 3). Ask chat: who takes P3 in Abu Dhabi, Max dragging Red Bull or Norris and Piastri together?",
+  "line_a": "🚨 RED BULL VS MCLAREN DEAD LEVEL?! 😱 WHO CRACKS? 🔥👀",
+  "line_b": "🎲 RANDOM GRID TONIGHT 😤 CLEANER THAN ME? 🧼🏁",
   "challenge": ""
 }
