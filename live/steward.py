@@ -188,37 +188,67 @@ def tick(data_dir, sessions, note, notify_league):
         return
     now = time.time()
     for s in list(sessions.values()):
-        if not s.is_race() or s.newest() is None:
-            continue
-        uid = s.meta["uid"]
-        st = s.meta.setdefault("steward", {})
-        if not st.get("fired") and not s.meta["finished"] and s.newest() > 1:
-            st["fired"] = now
-            st["fire_reply"] = str(fire(s, note))[:300]
+        try:      # one broken race must never stop the others from being started or checked
+            tick_one(data_dir, s, now, note, notify_league)
+        except Exception as ex:
+            key = f"{type(ex).__name__}: {ex}"
+            if getattr(s, "_tick_error", None) != key:
+                s._tick_error = key
+                note(f"steward: race {s.meta.get('uid')} check failed: {key}")
+
+
+def tick_one(data_dir, s, now, note, notify_league):
+    if not s.is_race() or s.newest() is None:
+        return
+    uid = s.meta["uid"]
+    st = s.meta.setdefault("steward", {})
+    if not st.get("fired") and not s.meta["finished"] and s.newest() > 1:
+        st["fired"] = now
+        st["fire_reply"] = str(fire(s, note))[:300]
+        s.dirty = True
+        with _lock:     # kept in the steward file too, so a missed race can be traced after the fact
+            d = load(data_dir, uid)
+            m = s.manifest()
+            d.update(fired_at=now, fire_reply=st["fire_reply"], track=d.get("track") or m.get("track"),
+                     started=d.get("started") or m.get("started"), laps=d.get("laps") or m.get("laps"))
+            save(data_dir, uid, d)
+    if s.meta["finished"] and s.meta.get("published") and not st.get("judged"):
+        c = check(data_dir, s)
+        if c["judged"]:
+            st["judged"] = now
+            with _lock:
+                d = load(data_dir, uid)
+                d.update(judged=True, judged_at=now,
+                         coll=[{"t": e["t"], "a": e["a"], "b": e["b"]} for e in s.meta.get("events") or [] if e.get("code") == "COLL" and "a" in e])
+                save(data_dir, uid, d)
+            try:
+                if HOLD:
+                    republish(s, data_dir)   # the replay viewer gets the calls too
+            except Exception as ex:
+                note(f"steward: replay calls for {uid} not published: {ex}")
             s.dirty = True
-        if s.meta["finished"] and s.meta.get("published") and not st.get("judged"):
-            c = check(data_dir, s)
-            if c["judged"]:
-                st["judged"] = now
-                with _lock:
-                    d = load(data_dir, uid)
-                    d.update(judged=True, judged_at=now,
-                             coll=[{"t": e["t"], "a": e["a"], "b": e["b"]} for e in s.meta.get("events") or [] if e.get("code") == "COLL" and "a" in e])
-                    save(data_dir, uid, d)
-                try:
-                    if HOLD:
-                        republish(s, data_dir)   # the replay viewer gets the calls too
-                except Exception as ex:
-                    note(f"steward: replay calls for {uid} not published: {ex}")
-                s.dirty = True
-                notify_league()        # the league build now shows the race's incidents
-            elif now - s.meta.get("finished_at", now) > ALERT_AFTER and not st.get("alerted"):
-                st["alerted"] = now
-                s.dirty = True
-                m = s.manifest()
-                alert(f"Race steward: {m['track']} ({m['started'][11:16]} UTC) is not fully judged "
-                      f"{ALERT_AFTER / 60:.0f} min after the flag, so its incidents stay hidden on the site. "
-                      f"Missing: {'; '.join(c['missing'][:6])}. Judge it by hand (scripts/ai_steward).", note)
+            notify_league()        # the league build now shows the race's incidents
+        elif now - s.meta.get("finished_at", now) > ALERT_AFTER and not st.get("alerted"):
+            st["alerted"] = now
+            s.dirty = True
+            m = s.manifest()
+            alert(f"Race steward: {m['track']} ({m['started'][11:16]} UTC) is not fully judged "
+                  f"{ALERT_AFTER / 60:.0f} min after the flag, so its incidents stay hidden on the site. "
+                  f"Missing: {'; '.join(c['missing'][:6])}. Judge it by hand (scripts/ai_steward).", note)
+
+
+def races_public(data_dir):
+    """Every race the steward knows of, without calls: was it started, is it judged (for tracing misses)."""
+    out = []
+    for p in glob.glob(os.path.join(folder(data_dir), "*.json")):
+        try:
+            with open(p) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        out.append({k: d.get(k) for k in ("uid", "track", "started", "fired_at", "done", "judged", "updates")}
+                   | {"calls": len(d.get("calls") or {}), "routine_started": bool(d.get("fire_reply") and "session" in d["fire_reply"])})
+    return sorted(out, key=lambda x: x.get("started") or "")
 
 
 def judged_public(data_dir, uid=None):

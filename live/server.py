@@ -114,6 +114,8 @@ def steward_http(path, query, headers):
     """/steward/sessions, /steward/rec/<uid>?from=<byte>, /steward/calls/<uid>, /steward/send?d=<message>
     (Bearer STEWARD_TOKEN; this server only takes GET requests, so the routine's calls come in the query)"""
     parts = path.split("/")
+    if parts[2:] == ["races"]:      # public: which races were started / judged, no calls
+        return reply(200, json.dumps(steward.races_public(DATA_DIR)))
     if parts[2:3] == ["judged"]:    # public: judged races only (the Pages build reads them)
         return reply(200, json.dumps(steward.judged_public(DATA_DIR, parts[3] if len(parts) == 4 else None)))
     if not steward.authorized(headers):
