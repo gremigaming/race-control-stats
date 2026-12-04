@@ -365,6 +365,7 @@ async def sync_maps():
 async def housekeeping():
     last_clean = last_warm = 0.0
     maps_task = warm_task = steward_task = None
+    steward_started, steward_slow = 0.0, False
     while True:
         await asyncio.sleep(2)
         now = time.time()
@@ -381,7 +382,14 @@ async def housekeeping():
                     del sessions[uid]
             except Exception as ex:
                 note(f"session {uid:016x}: {ex}")
+        if steward.ON and steward_task is not None and not steward_task.done() and now - steward_started > 60 and not steward_slow:
+            steward_slow = True      # a stuck check would stop new races from getting a steward: say so
+            note(f"steward: housekeeping busy for {now - steward_started:.0f} s, new races wait for it")
+        if steward.ON and steward_task is not None and steward_task.done() and not steward_task.cancelled() and steward_task.exception():
+            note(f"steward: housekeeping failed: {steward_task.exception()!r}")
+            steward_task = None
         if steward.ON and (steward_task is None or steward_task.done()):
+            steward_started, steward_slow = now, False
             for s in sessions.values():
                 if s.rec is not None and now - getattr(s, "_synced", 0) > 2:
                     s.sync_recording()

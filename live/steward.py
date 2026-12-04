@@ -221,13 +221,15 @@ def tick_one(data_dir, s, now, note, notify_league):
                 d.update(judged=True, judged_at=now,
                          coll=[{"t": e["t"], "a": e["a"], "b": e["b"]} for e in s.meta.get("events") or [] if e.get("code") == "COLL" and "a" in e])
                 save(data_dir, uid, d)
-            try:
-                if HOLD:
-                    republish(s, data_dir)   # the replay viewer gets the calls too
-            except Exception as ex:
-                note(f"steward: replay calls for {uid} not published: {ex}")
+            def _publish():      # in its own thread: a slow upload must not hold up the next race's start
+                try:
+                    if HOLD:
+                        republish(s, data_dir)   # the replay viewer gets the calls too
+                except Exception as ex:
+                    note(f"steward: replay calls for {uid} not published: {ex}")
+                notify_league()        # the league build now shows the race's incidents
+            threading.Thread(target=_publish, daemon=True).start()
             s.dirty = True
-            notify_league()        # the league build now shows the race's incidents
         elif now - s.meta.get("finished_at", now) > ALERT_AFTER and not st.get("alerted"):
             st["alerted"] = now
             s.dirty = True
