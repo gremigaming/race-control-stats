@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-03",
+  "date": "2026-12-04",
   "already_sent": false,
-  "news": "Red Bull and McLaren head into Sunday's Abu Dhabi finale level on 456 points for P3 in the constructors' standings, with Red Bull ahead only on countback.",
-  "source": "https://www.skysports.com/f1/news/13618731/how-red-bull-mclaren-are-in-abu-dhabi-gp-showdown-over-third-place-in-constructors-championship-in-f1-2026s-final-race",
-  "topic": "Red Bull and McLaren are dead level on 456 points for third with one race left, and Red Bull only lead on wins (4 to 3). Ask chat: who takes P3 in Abu Dhabi, Max dragging Red Bull or Norris and Piastri together?",
-  "line_a": "🚨 RED BULL VS MCLAREN DEAD LEVEL?! 😱 WHO CRACKS? 🔥👀",
-  "line_b": "🎲 RANDOM GRID TONIGHT 😤 CLEANER THAN ME? 🧼🏁",
+  "news": "Mercedes and Red Bull bring late aero upgrades to the Abu Dhabi finale, including a Mercedes 'Macarena' rear wing, while McLaren bring nothing new.",
+  "source": "https://racingnews365.com/final-f1-car-upgrades-revealed-as-three-teams-bring-developments-to-abu-dhabi-gp",
+  "topic": "Mercedes and Red Bull are bolting new parts on for the very last race of the season, and McLaren are not. Ask chat: is a final-race upgrade smart data for next year, or wasted money? And would you take the risk if P3 in the constructors was on the line?",
+  "line_a": "🚨 NEW WINGS FOR THE LAST RACE?! 😱 MCLAREN NOTHING?! 🔥👀",
+  "line_b": "🎯 ONE SHOT QUALI 😤 ONE LAP, ZERO MISTAKES. CAN YOU? 🏁🔥",
   "challenge": ""
 }
