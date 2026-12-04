@@ -21,6 +21,7 @@ Off unless STEWARD_LIVE=1 (STEWARD_HOLD=0 = trial: judge, but show nothing diffe
 """
 import base64
 import hmac
+import glob
 import json
 import os
 import threading
@@ -218,6 +219,26 @@ def tick(data_dir, sessions, note, notify_league):
                 alert(f"Race steward: {m['track']} ({m['started'][11:16]} UTC) is not fully judged "
                       f"{ALERT_AFTER / 60:.0f} min after the flag, so its incidents stay hidden on the site. "
                       f"Missing: {'; '.join(c['missing'][:6])}. Judge it by hand (scripts/ai_steward).", note)
+
+
+def judged_public(data_dir, uid=None):
+    """Judged races are public (their calls are on the site anyway): the Pages build reads them here,
+    so the site never depends on the routine pushing its copy to GitHub. Unjudged races stay private."""
+    keep = ("uid", "track", "started", "laps", "calls", "candidates", "checked_until", "done", "judged",
+            "judged_at", "coll")
+    out = {}
+    for p in glob.glob(os.path.join(folder(data_dir), "*.json")):
+        u = os.path.basename(p)[:-5]
+        if uid and u != uid:
+            continue
+        try:
+            with open(p) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if d.get("judged"):
+            out[u] = {k: d[k] for k in keep if k in d}
+    return out
 
 
 def sessions_list(data_dir, sessions):

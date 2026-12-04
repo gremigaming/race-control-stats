@@ -78,3 +78,12 @@ class StewardTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_judged_public_shows_only_judged(tmp_path):
+    from live import steward
+    steward.save(str(tmp_path), "aaaa", {"uid": "aaaa", "calls": {"x": {}}, "judged": True, "updates": 3})
+    steward.save(str(tmp_path), "bbbb", {"uid": "bbbb", "calls": {}, "done": True})
+    out = steward.judged_public(str(tmp_path))
+    assert list(out) == ["aaaa"] and "updates" not in out["aaaa"]
+    assert steward.judged_public(str(tmp_path), "bbbb") == {}

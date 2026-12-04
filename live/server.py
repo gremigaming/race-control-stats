@@ -113,9 +113,11 @@ async def handler(ws):
 def steward_http(path, query, headers):
     """/steward/sessions, /steward/rec/<uid>?from=<byte>, /steward/calls/<uid>, /steward/send?d=<message>
     (Bearer STEWARD_TOKEN; this server only takes GET requests, so the routine's calls come in the query)"""
+    parts = path.split("/")
+    if parts[2:3] == ["judged"]:    # public: judged races only (the Pages build reads them)
+        return reply(200, json.dumps(steward.judged_public(DATA_DIR, parts[3] if len(parts) == 4 else None)))
     if not steward.authorized(headers):
         return reply(401, '{"error":"wrong or missing steward token"}')
-    parts = path.split("/")
     if parts[2:] == ["send"]:
         q = dict(kv.split("=", 1) for kv in query.split("&") if "=" in kv)
         try:
