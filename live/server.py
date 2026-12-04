@@ -70,12 +70,50 @@ def session(uid):
     return s
 
 
+# The game sometimes gives a later session the uid of an earlier one (3 Dec 2026: Monaco got Melbourne's
+# uid, so Monaco was never published or judged). A uid that comes back for another track or session type
+# becomes uid ^ (k * UID_MIX), k = how many times it came back. race-stats incident_ids.derive_uid does
+# exactly the same for the site, so both publish the race under one id.
+UID_MIX = 0x9E3779B97F4A7C15
+current = {}   # game uid -> the session key its packets go to now
+
+
+def derive_uid(raw, k):
+    return raw if not k else raw ^ ((k * UID_MIX) & 0xFFFFFFFFFFFFFFFF)
+
+
+def latest_key(raw):
+    """After a restart: the newest session this game uid already has on disk (or the uid itself)."""
+    key, k = raw, 0
+    while k < 50 and os.path.isdir(os.path.join(DATA_DIR, "sessions", f"{derive_uid(raw, k):016x}")):
+        key, k = derive_uid(raw, k), k + 1
+    return key
+
+
+def route(raw, kind, head, body):
+    key = current.get(raw)
+    if key is None:
+        key = current[raw] = latest_key(raw)
+    s = session(key)
+    if kind == 0 and head[5] == 1 and len(body) >= 8:
+        tid, stype = struct.unpack_from("<b", body, 7)[0], body[6]
+        if s.meta["track_id"] != -1 and (s.meta["track_id"], s.meta["session_type"]) != (tid, stype):
+            k = s.meta.get("reuse", 0) + 1
+            while os.path.isdir(os.path.join(DATA_DIR, "sessions", f"{derive_uid(raw, k):016x}")):
+                k += 1
+            key = current[raw] = derive_uid(raw, k)
+            s = session(key)
+            s.meta["reuse"] = k
+            note(f"game reused session uid {raw:016x} for a new session: kept apart as {key:016x}")
+    return s
+
+
 def take(data):
     """Feed one uplink batch into the sessions (and their recordings, for live/final.py)."""
     for kind, head, body, raw in records(data, raw=True):
         uid = head[6]
         if uid:
-            s = session(uid)
+            s = route(uid, kind, head, body)
             s.record(raw)
             s.add(kind, head, body)
 

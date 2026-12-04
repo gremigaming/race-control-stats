@@ -87,3 +87,36 @@ def test_judged_public_shows_only_judged(tmp_path):
     out = steward.judged_public(str(tmp_path))
     assert list(out) == ["aaaa"] and "updates" not in out["aaaa"]
     assert steward.judged_public(str(tmp_path), "bbbb") == {}
+
+
+def test_reused_game_uid_becomes_its_own_session(tmp_path, monkeypatch):
+    import struct, sys, types
+    if "websockets" not in sys.modules:     # the server module needs websockets only for serving
+        try:
+            import websockets  # noqa: F401
+        except ImportError:
+            for name in ("websockets", "websockets.asyncio", "websockets.asyncio.server", "websockets.datastructures",
+                         "websockets.exceptions", "websockets.http11"):
+                m = sys.modules.setdefault(name, types.ModuleType(name))
+                for attr in ("serve", "Headers", "ConnectionClosed", "Response"):
+                    setattr(m, attr, object)
+    from live import server
+    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "sessions", {})
+    monkeypatch.setattr(server, "current", {})
+    raw = 0xfa1ce4831821d944
+
+    def sess(track, stype=15):
+        body = bytearray(8)
+        body[6] = stype
+        struct.pack_into("<b", body, 7, track)
+        return bytes(body)
+
+    head = (2025, 25, 1, 0, 1, 1, raw)
+    a = server.route(raw, 0, head, sess(0))
+    a.add(0, head + (0.0, 0, 0, 0, 255), sess(0))
+    assert a.uid == raw
+    b = server.route(raw, 0, head, sess(0))
+    assert b is a                       # same track and session: same race
+    c = server.route(raw, 0, head, sess(5))
+    assert c.uid == 0x642b9d3a676ba551  # Monaco after Melbourne: what race-stats derive_uid gives too
