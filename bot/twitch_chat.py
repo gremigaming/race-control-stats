@@ -533,7 +533,7 @@ def asks(ask, text):
 
 REPORTER = None   # async fn(text): the Discord bot posts Twitch status in the staff LOGS channel
 FILL = None       # fn(text) -> text: fills {giveaway} in timer texts (bot/giveaway.py)
-ON_SUB = None     # async fn({"user", "name", "gift", "tier"}): a new sub came in (bot/giveaway.py)
+ON_SUB = None     # async fn({"user", "gift"}): a new sub came in (bot/giveaway.py)
 ANNOUNCE = None   # async fn(text): set while running, for messages from the Discord side
 OWNER = None      # GreMi's own Twitch login while running (subs, VIPs)
 MIRRORS = []      # async fn(text) per other chat (YouTube) that gets the timers and commands too
@@ -715,9 +715,7 @@ async def listen_subs(owner):
                         if ROOM is not None:
                             ROOM.event("sub")
                         if ON_SUB:
-                            await ON_SUB({"user": ev.get("user_login", ""), "name": ev.get("user_name", ""),
-                                          "gift": bool(ev.get("is_gift")),
-                                          "tier": {"2000": 2, "3000": 3}.get(str(ev.get("tier")), 1)})
+                            await ON_SUB({"user": ev.get("user_login", ""), "gift": bool(ev.get("is_gift"))})
         except Exception as e:
             await report(f"sub listener problem: {e}")
         await asyncio.sleep(5 if url == EVENTSUB else 0)

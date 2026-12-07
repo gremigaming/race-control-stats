@@ -54,16 +54,6 @@ class GiveawayTests(unittest.TestCase):
         s.update(status="drawing", draw_at=600)
         self.assertEqual(g.status_line(s, 0, CONFIG), "The draw is in 10 minutes!")
 
-    def test_overlay_shows_the_newest_sub(self):
-        s = g.fresh(1, 0)
-        self.assertIsNone(g.public(s, CONFIG, 0)["sub"])
-        g.add_sub(s, {"user": "old_login"}, 5, CONFIG)  # a sub saved before names were kept
-        self.assertEqual(g.public(s, CONFIG, 6)["sub"]["name"], "old_login")
-        g.add_sub(s, {"user": "kerbhopper", "name": "KerbHopper", "gift": True, "tier": 2}, 10, CONFIG)
-        sub = g.public(s, CONFIG, 11)["sub"]
-        self.assertEqual((sub["pf"], sub["name"], sub["gift"], sub["tier"], sub["at"]),
-                         ("tw", "KerbHopper", True, 2, 10))
-
     def test_panel_and_table(self):
         text = g.entries_text(CONFIG)
         self.assertIn("Everyone starts with **10 entries**", text)
