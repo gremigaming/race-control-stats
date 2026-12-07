@@ -1,5 +1,7 @@
 <!doctype html>
 <!-- OBS browser source for GreMi's weekly giveaway, served by Race Control at /giveaway.
+     Layout C (GreMi 7 Dec 2026): the top line shows the platform logo, what the newest supporter did
+     ("New sub" / "Gifted sub") and "+1", their name is big, the bar fills with the subs toward the goal.
      Size 540 x 160 (room for the shadow). ?hide=closed hides it between the winner and the next round.
      ?demo plays a short loop (a sub, the 10 minute countdown sped up, the winner) without the server.
      Animations: a sub makes the present jump with "+1 SUB" and confetti; the last 10 seconds pulse;
@@ -41,6 +43,14 @@
            box-shadow: -4px 0 10px rgba(212,70,74,.6), 4px 0 10px rgba(138,108,208,.65), 0 0 22px rgba(196,80,159,.32), 0 0 40px rgba(196,80,159,.12); }
   .pip.on { background: linear-gradient(90deg, #d4464a, #c4509f, #8a6cd0);  /* neon: red, pink, purple with a wide glow */
            box-shadow: -4px 0 10px rgba(212,70,74,.6), 4px 0 10px rgba(138,108,208,.65), 0 0 22px rgba(196,80,159,.32), 0 0 40px rgba(196,80,159,.12); }
+  .big.name { font-size: 48px; overflow: hidden; }
+  /* layout C top line: logo, what they did, +1 in pink */
+  .label.via { display: flex; align-items: center; gap: 8px; height: 24px; overflow: hidden; color: #fff;
+               font-weight: 800; font-size: 19px; letter-spacing: .03em; }
+  .via .logo { flex: none; width: 22px; height: 22px; color: #9146ff; filter: drop-shadow(0 0 6px rgba(0,0,0,.55)); }
+  .via em { font-style: normal; color: #ff8fd0; text-shadow: 0 0 12px rgba(196,80,159,.8); }
+  .who b { color: #fff; }
+  .who .sep { width: 4px; }
   .hidden { opacity: 0; }
   .pop { animation: pop .6s ease; }
   @keyframes pop { 40% { transform: scale(1.06); } }
@@ -87,6 +97,8 @@
 const q = new URLSearchParams(location.search);
 const hideClosed = q.get("hide") === "closed";
 const DISCORD = '<svg class="emo" viewBox="0 0 24 24"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>';
+const TWITCH = '<svg class="logo" viewBox="0 0 24 24"><path fill="currentColor" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>';
+const SUB_SHOW = 8;    // seconds the 5th sub's name stays on before the countdown
 const WIN_SHOW = 300;  // seconds the winner stays on after the draw
 const SUSPENSE = 3000; // ms of "Drawing…" before a live winner reveal
 let last = null, data = null, offset = 0, revealAt = 0, lastTick = null;
@@ -117,8 +129,10 @@ function confetti(n, rain) {  // a burst from the present, or a rain over the wh
   }
 }
 
-function fit() {  // a long winner name gets a smaller font so it fits
-  const big = $("big"); let size = 40;
+function esc(t) { const d = document.createElement("div"); d.textContent = t == null ? "" : t; return d.innerHTML; }
+
+function fit() {  // a long name gets a smaller font so it fits
+  const big = $("big"); let size = big.classList.contains("name") ? 48 : 40;
   big.style.fontSize = size + "px";
   while (big.scrollWidth > big.clientWidth + 1 && size > 22) { size -= 2; big.style.fontSize = size + "px"; }
 }
@@ -127,11 +141,19 @@ function show() {
   if (!data || !data.status) return;
   const now = Date.now() / 1000 + offset;
   const card = $("card");
-  let label = "Giveaway · €10 gift card", big = "", who = "", timer = false, drawing = false;
+  let label = "Giveaway · €10 gift card", big = "", who = "", timer = false, drawing = false, via = null, goal = false;
   const suspense = Date.now() < revealAt;
   const n = data.entered || 0, winner = !suspense && data.winner && now - data.won_at < WIN_SHOW;
-  if (data.status === "open") {
-    big = data.left === 1 ? "1 sub to go" : data.left + " subs to go";
+  const sub = data.sub, fresh = sub && data.status === "drawing" && now - (sub.at || 0) < SUB_SHOW;
+  if (data.status === "open" || fresh) {  // layout C: the newest supporter, the bar fills toward the goal
+    goal = true;
+    if (sub) {
+      via = TWITCH + "<span>" + (sub.gift ? "Gifted sub" : "New sub") + "</span><em>" + (sub.tier > 1 ? "Tier " + sub.tier : "+1") + "</em>";
+      big = sub.name;
+    } else {
+      big = data.left === 1 ? "1 sub to go" : data.left + " subs to go";
+    }
+    $("fill").style.width = Math.min(100, 100 * data.subs / data.need) + "%";
   } else if (data.status === "drawing") {
     const left = data.draw_at - now;
     label = "Giveaway draw";
@@ -154,20 +176,23 @@ function show() {
     big = "Next one tomorrow";
     if (data.winner) who = "Last winner: " + data.winner;
   }
-  $("label").textContent = label;
+  $("label").classList.toggle("via", !!via);
+  if (via) $("label").innerHTML = via; else $("label").textContent = label;
+  $("big").classList.toggle("name", !!via);
   $("big").textContent = big;
   fit();
-    $("who").textContent = who;
-  if (data.status !== "closed") {  // the Discord logo: people enter on the Discord
-    $("who").innerHTML = DISCORD + '<span></span>';
-    $("who").lastChild.textContent = n + " entered";
+  $("who").textContent = who;
+  if (goal) {  // "3 / 5 subs", then the Discord logo with how many entered (people enter on the Discord)
+    $("who").innerHTML = "<span><b>" + data.subs + "</b> / " + data.need + " subs</span><span class=\"sep\"></span>" + DISCORD + "<span>" + n + "</span>";
+  } else if (data.status !== "closed") {
+    $("who").innerHTML = DISCORD + "<span>" + n + " entered</span>";
   }
   const icon = winner ? "🏆" : "🎁";
   if ($("icon").textContent !== icon) { $("icon").textContent = icon; if (winner) restart($("gift"), "trophy"); }
   $("gift").classList.toggle("drawing", drawing);
   card.classList.toggle("win", !!winner);
-  $("pips").style.display = timer || data.status === "closed" ? "none" : "flex";
-  $("bar").style.display = timer ? "block" : "none";
+  $("pips").style.display = "none";  // layout C uses the bar for the subs too
+  $("bar").style.display = timer || goal ? "block" : "none";
   const pips = $("pips");
   if (pips.children.length !== data.need) {
     pips.innerHTML = "";
@@ -204,15 +229,18 @@ async function poll() {
   } catch (e) { /* keep showing the last value */ }
 }
 
-function demo() {  // a 30 second loop: a sub, the 5th sub starts a 15 second countdown, the winner
+function demo() {  // a 40 second loop: subs come in, the 5th starts a 15 second countdown, the winner
   const t0 = Date.now() / 1000, at = (s) => t0 + s;
-  const base = { round: 1, need: 5, delay: 15, entered: 12, winner: null, won_at: null };
-  const steps = [[0, { status: "open", subs: 3, left: 2 }], [3, { status: "open", subs: 4, left: 1, entered: 13 }],
-                 [6, { status: "drawing", subs: 5, left: 0, draw_at: at(21), entered: 13 }],
-                 [23, { status: "closed", subs: 5, left: 0, winner: "DemoDriver_27", won_at: at(23), entered: 13 }]];
+  const base = { round: 1, need: 5, delay: 23, entered: 12, winner: null, won_at: null };
+  const sub = (name, s, extra) => Object.assign({ pf: "tw", name, gift: false, tier: 1, at: at(s) }, extra);
+  const steps = [[0, { status: "open", subs: 0, left: 5, sub: null }],
+                 [2, { status: "open", subs: 3, left: 2, sub: sub("kerbhopper", 2) }],
+                 [5, { status: "open", subs: 4, left: 1, entered: 13, sub: sub("Rosie_Rides", 5, { gift: true }) }],
+                 [8, { status: "drawing", subs: 5, left: 0, draw_at: at(31), entered: 13, sub: sub("SlipstreamSam_with_a_long_name", 8, { tier: 2 }) }],
+                 [33, { status: "closed", subs: 5, left: 0, winner: "DemoDriver_27", won_at: at(33), entered: 13 }]];
   last = null;
   steps.forEach(([s, d]) => setTimeout(() => update(Object.assign({}, base, d, { now: Date.now() / 1000 })), s * 1000));
-  setTimeout(demo, 30000);
+  setTimeout(demo, 40000);
 }
 
 if (q.has("demo")) demo(); else { poll(); setInterval(poll, 3000); }

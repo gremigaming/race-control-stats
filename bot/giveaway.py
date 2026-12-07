@@ -109,11 +109,22 @@ def status_line(state, now, config):
     return "The next one opens tomorrow."
 
 
+def last_sub(state):
+    """The newest sub of this round for the overlay's supporter line (layout C,
+    GreMi 7 Dec 2026): Twitch display name, gifted or not, tier 1/2/3. The name
+    is public anyway (Twitch shows it in chat). None before the first sub."""
+    if not state["subs"]:
+        return None
+    sub = state["subs"][-1]
+    return {"pf": "tw", "name": sub.get("name") or sub.get("user") or "", "gift": bool(sub.get("gift")),
+            "tier": sub.get("tier") or 1, "at": sub.get("at")}
+
+
 def public(state, config, now):
-    """What the OBS counter shows: no member names except the last winner's
-    display name (also said in chat)."""
+    """What the OBS counter shows: no Discord member names, only the last
+    winner's display name (also said in chat) and the newest Twitch sub's."""
     last = state.get("last") or {}
-    return {"status": state["status"], "round": state["round"], "need": config["need"],
+    return {"sub": last_sub(state), "status": state["status"], "round": state["round"], "need": config["need"],
             "subs": min(len(state["subs"]), config["need"]), "left": subs_left(state, config),
             "draw_at": state.get("draw_at"), "reopen_at": state.get("reopen_at"),
             "delay": config["delay_minutes"] * 60, "entered": len(state["entrants"]),
@@ -189,7 +200,7 @@ def chat_fill(text):
 
 
 async def on_sub(sub):
-    """A new sub from Twitch: {"user": login, "gift": bool}."""
+    """A new sub from Twitch: {"user": login, "name": display name, "gift": bool, "tier": 1-3}."""
     state, config = STATE_NOW, load_config()
     if state is None:
         return
