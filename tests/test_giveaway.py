@@ -91,6 +91,30 @@ class AwardTests(unittest.TestCase):
         self.assertEqual(ar.choose({}, self.RANK, {"ddrk": 3}, {3}, 1, False)[0], 3)
         self.assertEqual(ar.choose({}, self.RANK, {}, set(), 1, True), (None, None))
 
+    def test_only_a_driver_from_the_newest_stream_takes_it(self):
+        rank = [{"name": "Shw1ks", "value": 9, "last": False}, {"name": "DDRK", "value": 3, "last": True}]
+        self.assertEqual(ar.choose({}, rank, self.LINKED, {2, 3}, 1, True)[0], 3)
+        # a holder ranked higher who skipped the stream keeps it
+        self.assertEqual(ar.choose({"uid": 2}, rank, self.LINKED, {2, 3}, 1, True)[0], 2)
+        # nobody from the newest stream qualifies: the holder keeps it
+        rank[1]["last"] = False
+        self.assertEqual(ar.choose({"uid": 3}, rank, self.LINKED, {2, 3}, 1, True)[0], 3)
+
+    def test_one_award_per_driver(self):
+        self.assertEqual(ar.choose({"uid": 2}, self.RANK, self.LINKED, {1, 2, 3}, 1, True, {2})[0], 3)
+        # between streams nothing moves, even for a driver with several
+        self.assertEqual(ar.choose({"uid": 2}, self.RANK, self.LINKED, {1, 2, 3}, 1, False, {2})[0], 2)
+        # nobody else qualifies: the holder keeps it
+        self.assertEqual(ar.choose({"uid": 2}, self.RANK, {"shw1ks": 2}, {1, 2, 3}, 1, True, {2})[0], 2)
+
+    def test_once_per_stream(self):
+        state = {"last_stream": "2026-12-04T19:23"}
+        self.assertFalse(ar.newer(["2026-12-03T19:17", "2026-12-04T19:23"], state))
+        self.assertFalse(ar.newer(["2026-12-03T19:17"], state))  # list went back: nothing moves
+        self.assertTrue(ar.newer(["2026-12-04T19:23", "2026-12-06T14:00"], state))
+        self.assertTrue(ar.newer(["2026-12-04T10:00", "2026-12-04T20:00"], {"last_stream": "2026-12-04T10:00"}))
+        self.assertFalse(ar.newer(["2026-12-06T14:00"], {}))
+
     def test_lost_announcement_is_sent_later(self):
         import asyncio
         import tempfile
