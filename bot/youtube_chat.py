@@ -162,6 +162,11 @@ async def handle(yt, items, answered):
         text = (item.get("snippet") or {}).get("displayMessage", "").strip()
         if text in yt.sent:  # our own message coming back (we post as the channel)
             continue
+        from bot import giveaway_link  # giveaway v2: points, !giveaway, !login, the claim
+        if not author.get("isChatOwner"):
+            giveaway_link.youtube_chat(author, text)
+            if giveaway_link.handles(text):
+                continue
         room = twitch_chat.ROOM
         if room is not None:
             room.talked("yt:" + (author.get("channelId") or ""))

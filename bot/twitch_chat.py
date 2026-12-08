@@ -648,6 +648,10 @@ async def listen_chat(bot, room, ads_command):
                                 room.asked = True
                             continue
                         room.talked("tw:" + (ev.get("chatter_user_id") or ""))
+                        from bot import giveaway_link  # giveaway v2: points, !giveaway, !login, the claim
+                        giveaway_link.twitch_chat(ev, (ev.get("message") or {}).get("text", ""))
+                        if giveaway_link.handles(text):
+                            continue
                         if "broadcaster" not in badges:
                             from bot import lobby_queue  # waitlist: wants to join the lobby (GreMi 2026-11-11)
                             joined, answer = lobby_queue.chat_line(
@@ -706,11 +710,28 @@ async def listen_subs(owner):
                                          "workflow with 'login-owner' again")
                             return
                         log.info("Twitch: counting new subs for the giveaway")
+                        from bot import giveaway_link  # giveaway v2: gifts, resubs, bits, follows
+                        if giveaway_link.on():
+                            for kind2, version in giveaway_link.OWNER_TYPES:
+                                try:
+                                    await owner.call("POST", "/eventsub/subscriptions", json={
+                                        "type": kind2, "version": version,
+                                        "condition": giveaway_link.owner_condition(kind2, owner.me["id"]),
+                                        "transport": {"method": "websocket",
+                                                      "session_id": data["payload"]["session"]["id"]}})
+                                except RuntimeError as e:
+                                    await report(f"giveaway can't follow {kind2} ({e}); run the Twitch chat "
+                                                 "workflow with 'login-owner' again")
                     elif kind == "session_reconnect":
                         url = data["payload"]["session"]["reconnect_url"]
                         break
                     elif kind == "notification":
                         ev = data["payload"]["event"]
+                        sub_type = data["payload"]["subscription"]["type"]
+                        from bot import giveaway_link
+                        giveaway_link.owner_event(sub_type, ev)
+                        if sub_type != "channel.subscribe":
+                            continue
                         log.info("Twitch: new sub (%s)", "gift" if ev.get("is_gift") else "sub")
                         if ROOM is not None:
                             ROOM.event("sub")
