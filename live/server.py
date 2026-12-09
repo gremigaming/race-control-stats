@@ -301,6 +301,8 @@ def status():
             "league_last_publish_s_ago": round(now - state["league_last_publish"], 1) if state["league_last_publish"] else None,
             "league_stage": state["league_stage"], "league_duration_s": state.get("league_duration_s"),
             "league_first_publish_s": state.get("league_first_publish_s"), "league_recent": state.get("league_recent", []),
+            "league_ratings_s": state.get("league_ratings_s"), "league_steward_publish_s": state.get("league_steward_publish_s"),
+            "steward_recent": state.get("steward_recent", []),
             "steward_live": steward.ON,
             "steward": {s.meta["uid"]: s.meta.get("steward") for s in sessions.values() if s.meta.get("steward")},
             "live_viewers": len(watchers), "live": [r["uid"] for r in live_sessions()],
