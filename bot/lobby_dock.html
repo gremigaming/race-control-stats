@@ -11,7 +11,11 @@
      Waitlist: the last 10 chatters who want to join. Twitch + YouTube come from Race Control
      (/dock.json); TikTok chat is read here, from TikFinity on the same PC (ws://localhost:21213),
      and answered through Streamer.bot's websocket server (DoAction, ws://127.0.0.1:8080).
-     Options: ?tikfinity=PORT ?sb=PORT ?sbpass=PASSWORD ?demo -->
+     Giveaway v2 (GreMi 2026-12-08): with ?gkey=DOCK_KEY the dock also shows the giveaway (sign-ups,
+     Draw now, the winner's 30 s), sends TikTok chat, likes and follows to gremigaming.com/giveaway
+     (?gw= to use another address) and posts its TikTok messages through the Streamer.bot action
+     named in giveaway/config.json (tiktok_action, argument "message").
+     Options: ?tikfinity=PORT ?sb=PORT ?sbpass=PASSWORD ?gkey=KEY ?gw=URL ?demo -->
 <style>
 :root { --bg:#0e1116; --panel:#161b22; --line:#262d36; --text:#e6edf3; --dim:#8b949e;
         --green:#3fb950; --red:#f85149; --amber:#d29922; --blue:#58a6ff;
@@ -51,9 +55,20 @@ section { padding:6px 8px 10px; }
 footer { display:flex; gap:10px; flex-wrap:wrap; padding:6px 10px 10px; color:var(--dim); font-size:11px; border-top:1px solid var(--line); }
 .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--red); margin-right:4px; }
 .dot.on { background:var(--green); }
+#gw .ready { background:#3b2e0a; border:1px solid var(--amber); color:#f0c75e; border-radius:6px; padding:8px 10px; font-weight:700; margin:4px 0; }
+#gw .line { color:var(--dim); margin:4px 2px; }
+#gw .line b { color:var(--text); }
+#gw button { width:100%; font:800 15px system-ui,sans-serif; min-height:42px; border:0; border-radius:6px; background:var(--green); color:#04150a;
+             text-transform:uppercase; cursor:pointer; margin-top:6px; }
+#gw button.sure { background:var(--red); color:#fff; }
+#gw button:disabled { opacity:.5; cursor:default; }
+#gw .bar { height:8px; border-radius:4px; background:#21262d; overflow:hidden; margin:6px 0; }
+#gw .bar b { display:block; height:100%; background:var(--green); }
+#gw a { color:var(--blue); }
 </style>
 </head>
 <body>
+<div id="gwBox" hidden><header><h2>Giveaway</h2><div class="sub" id="gwSub"></div></header><section id="gw"></section></div>
 <header><h2>Lobby</h2><div class="sub" id="session">Waiting for a session…</div></header>
 <section id="lobby"><div class="empty">No session yet. Drivers show up once you're in a session.</div></section>
 <header><h2>Waitlist</h2><div class="sub">click a name once invited</div></header>
@@ -64,6 +79,7 @@ footer { display:flex; gap:10px; flex-wrap:wrap; padding:6px 10px 10px; color:va
   <span><span class="dot" id="d-chat"></span>Twitch/YouTube</span>
   <span><span class="dot" id="d-tt"></span>TikTok</span>
   <span><span class="dot" id="d-sb"></span>Streamer.bot</span>
+  <span id="gwDot" hidden><span class="dot" id="d-gw"></span>Giveaway</span>
 </footer>
 <script>
 const q = new URLSearchParams(location.search);
@@ -293,6 +309,7 @@ function tikfinity() {
     let msg; try { msg = JSON.parse(m.data); } catch (e) { return; }
     const ev = msg.event || msg.type || "", d = msg.data || msg;
     if (ev === "chat") onTikTokChat(d.uniqueId || d.userId, d.nickname || d.uniqueId, d.comment || "");
+    giveawayTikTok(ev, d);
   };
   ws.onclose = () => { dot("d-tt", false); setTimeout(tikfinity, 10000); };
 }
@@ -323,6 +340,62 @@ function sbAction(name, args) {
   sb.send(JSON.stringify({ request: "DoAction", id: "dock" + Date.now(), action: { name }, args: args || {} }));
 }
 
+// ---------------------------------------------------------------- giveaway v2
+const GW = (q.get("gw") || "https://104-154-182-45.sslip.io").replace(/\/$/, "");
+const GKEY = q.get("gkey") || "";
+let gwQueue = [], gwState = null, gwSure = 0, gwOffset = 0;
+function giveawayTikTok(ev, d) {
+  if (!GKEY) return;
+  const uid = d.uniqueId || d.userId, name = d.nickname || d.uniqueId;
+  if (!uid) return;
+  if (ev === "chat") gwQueue.push({ type: "chat", uid, name, text: d.comment || "", follow_role: d.followRole ?? null });
+  else if (ev === "like") gwQueue.push({ type: "likes", uid, name, count: d.likeCount || 1 });
+  else if (ev === "follow" || (ev === "social" && /follow/i.test(d.displayType || ""))) gwQueue.push({ type: "follow", uid, name });
+  gwQueue = gwQueue.slice(-2000);
+}
+async function gwSync(draw) {
+  const events = gwQueue.splice(0, 500);
+  try {
+    const r = await fetch(GW + "/giveaway/api/dock", { method: "POST", headers: { "Content-Type": "application/json", "X-Dock-Key": GKEY },
+                                                       body: JSON.stringify({ events, draw: !!draw }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    dot("d-gw", true);
+    for (const m of (d.out && d.out.tiktok) || []) sbAction(cfg.giveaway_tiktok_action || "Giveaway message Tiktok", { message: m.text });
+    gwState = d.enabled ? d.state : null;
+    if (gwState) gwOffset = gwState.now - Date.now() / 1000;
+    renderGiveaway(d.enabled);
+  } catch (e) { gwQueue = events.concat(gwQueue); dot("d-gw", false); }
+}
+function renderGiveaway(enabled) {
+  $("gwBox").hidden = false;
+  const s = gwState;
+  if (!enabled || !s) { $("gwSub").textContent = "not switched on yet"; $("gw").innerHTML = '<div class="line">Giveaway v2 is off (giveaway/config.json).</div>'; return; }
+  const b = s.bar, d = s.draw, now = Date.now() / 1000 + gwOffset;
+  $("gwSub").textContent = b.status === "filling" ? "bar filling" : b.status === "signup" ? "sign-up open" : "drawing";
+  let h = `<div class="line">Level <b>${b.level}</b> · <b>€${b.euro}</b> · <b>${b.points.toLocaleString()}</b> / ${b.goal.toLocaleString()} pts${s.pace ? ` · ${s.pace} pts/h` : ""}</div>
+           <div class="bar"><b style="width:${Math.min(100, b.points / b.goal * 100)}%"></b></div>`;
+  if (b.status === "signup") {
+    h += `<div class="ready">🎁 Bar full: Level ${b.level} · €${b.euro}. Sign-up is open.</div>
+          <div class="line"><b>${s.signed_up}</b> signed up · <b>${s.tickets_in}</b> tickets${s.refused ? ` · ${s.refused} refused` : ""}</div>
+          <button id="gwDraw" class="${Date.now() < gwSure ? "sure" : ""}">${Date.now() < gwSure ? "Click again: draw now" : "Draw now (closes sign-up)"}</button>`;
+  } else if (d) {
+    const left = Math.ceil(d.claim_until - now);
+    h += d.status === "spinning" ? `<div class="ready">🎡 Spinning… ${esc(d.name)} (${d.tickets} tickets)</div>`
+       : d.status === "claim" ? `<div class="ready">🏁 ${esc(d.name)} has ${Math.max(0, left)} s to type in chat</div>`
+       : `<div class="line">${esc(d.status)}</div>`;
+  } else if (s.last && s.last.winner && now - s.last.at < 600) {
+    h += `<div class="line">🏆 Last winner: <b>${esc(s.last.winner)}</b> (€${s.last.euro})</div>`;
+  }
+  h += `<div class="line"><a href="${GW}/giveaway#draw" target="_blank">Open the wheel</a> · <a href="${GW}/giveaway" target="_blank">site</a></div>`;
+  $("gw").innerHTML = h;
+  const btn = $("gwDraw");
+  if (btn) btn.onclick = () => {   // two clicks within 4 s, so a stray click never draws
+    if (Date.now() < gwSure) { gwSure = 0; btn.disabled = true; gwSync(true); }
+    else { gwSure = Date.now() + 4000; renderGiveaway(true); setTimeout(() => renderGiveaway(!!gwState), 4100); }
+  };
+}
+
 // ---------------------------------------------------------------- start
 function demo() {
   league.settings = { kick_race: 30, kick_stream: 60 };
@@ -346,6 +419,7 @@ else {
   pollWaitlist(); setInterval(pollWaitlist, 5000);
   setInterval(renderWaitlist, 30000);
   tikfinity(); streamerbot();
+  if (GKEY) { $("gwDot").hidden = false; gwSync(); setInterval(() => gwSync(), 2000); }
 }
 </script>
 </body>

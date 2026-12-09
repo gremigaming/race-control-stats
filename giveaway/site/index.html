@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giveaway · GreMi_Gaming</title>
+<meta name="description" content="Fill the community bar together on GreMi_Gaming's F1 streams and win a gift card.">
+<link rel="icon" href="https://gremigaming.github.io/race-stats/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: sim-rig wheel display at night, the GreMi_Gaming site (style C, Rev Lights)
+   IDEA: the community points bar is a rev-light strip that climbs to the shift point (the draw)
+   PICTURE: a huge rev-light bar with level + prize, then each viewer's points turned into tickets
+   COLOUR and TYPE: carbon #0d0f12, LED green lead, red/blue only in rev lights, amber = you; Chakra Petch
+   LAYOUT: site nav, tab strip for the 5 parts, each a single composition; stacks below 820px */
+:root{color-scheme:dark;--bg:#0d0f12;--card:#15181d;--card2:#1b1f25;--line:#272c34;--ink:#e8edf2;--dim:#8d96a3;--g:#2bd96b;--r:#ff2b3a;--b:#2f8bff;--me:#ffb000;--tw:#9146ff;--dc:#5865f2;--yt:#ff0033}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) repeating-linear-gradient(45deg,#ffffff05 0 6px,transparent 6px 12px);color:var(--ink);font:16px/1.55 "Chakra Petch",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;font-weight:700}
+h1{font-size:clamp(32px,5vw,50px);text-wrap:balance}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
+/* .note */.note{background:#ffb00014;color:#ffcf6b;font-size:13px;text-align:center;padding:6px 12px}
+.nav{background:#08090bf0;border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:21px;display:flex;align-items:center;gap:10px}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
+.nav .crumb{color:var(--dim);font-size:15px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin:22px 0 26px;border-bottom:1px solid var(--line)}
+.tabs a{flex:none;text-decoration:none;color:var(--dim);font-weight:600;padding:10px 14px;min-height:44px;display:flex;align-items:center}
+.tabs a.on{color:var(--g);box-shadow:inset 0 -3px 0 var(--g)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+section{display:none;padding-bottom:56px}section.on{display:block}
+.lead{color:var(--dim);font-size:17px;max-width:62ch;margin:10px 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.small{font-size:13px;color:var(--dim)}
+.g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+button{font:600 15px "Chakra Petch",sans-serif;border:0;border-radius:6px;min-height:46px;padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;color:#05140a;background:var(--g);text-transform:uppercase;letter-spacing:.04em}
+.tw{background:var(--tw);color:#fff}.dc{background:var(--dc);color:#fff}.yt{background:var(--yt);color:#fff}.tt{background:#000;color:#fff;box-shadow:inset 0 0 0 2px #25f4ee}
+.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+/* the big bar */
+.dash{background:#08090b;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,30px);box-shadow:0 30px 60px #000a,inset 0 0 0 1px #2bd96b22}
+.dtop{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.lvl{font-size:15px;font-weight:700;color:#05140a;background:var(--g);border-radius:6px;padding:3px 10px;display:inline-block}
+.prize{font-size:clamp(48px,7vw,80px);font-weight:700;color:var(--g);text-shadow:0 0 22px #2bd96b88;line-height:1;margin-top:6px}
+.pts{text-align:right}.pts b{font-size:clamp(28px,4vw,40px);display:block;line-height:1.05;font-variant-numeric:tabular-nums}
+.leds{display:grid;grid-template-columns:repeat(20,1fr);gap:clamp(3px,.6vw,7px);margin:22px 0 12px}
+.leds i{aspect-ratio:1;border-radius:50%;background:#1d2127}
+.leds i.on{background:var(--c);box-shadow:0 0 10px var(--c)}
+.dstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.ds{background:var(--card);border-radius:8px;padding:10px 12px}.ds small{display:block;color:var(--dim);font-size:12px}.ds b{font-size:20px;font-variant-numeric:tabular-nums}
+.up{color:var(--g)}.dn{color:var(--r)}
+.feed .row,.rows .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+.feed .row span:last-child,.rows .row span:last-child{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:8px}
+.lg{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px}
+.lg svg{width:14px;height:14px}
+.lg.tw{background:var(--tw)}.lg.tt{background:#000;box-shadow:inset 0 0 0 1px #25f4ee}.lg.yt{background:var(--yt)}.lg.dc{background:var(--dc)}
+/* levels */
+.ladder{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;align-items:end;height:150px;margin-top:14px}
+.ladder div{background:#1d2127;border-radius:4px 4px 0 0;position:relative;display:flex;align-items:flex-end;justify-content:center;font-size:11px;color:var(--dim);padding-bottom:4px}
+.ladder div.cur{background:var(--g);color:#05140a;font-weight:700;box-shadow:0 0 14px #2bd96b77}
+.ladder div.past{background:#2bd96b44;color:var(--ink)}
+.ladx{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;font-size:11px;color:var(--dim);text-align:center;margin-top:4px}
+/* tickets */
+.big{font-size:clamp(60px,9vw,92px);font-weight:700;color:var(--me);text-shadow:0 0 18px #ffb00077;line-height:1}
+.split{display:flex;height:16px;border-radius:5px;overflow:hidden;margin:14px 0 6px;background:#1d2127}
+.split i{display:block;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--dim)}.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+.boost{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:#5865f233;color:#c9cdfb}
+.math{font-size:18px;margin:14px 0 4px;font-variant-numeric:tabular-nums}.math b{color:var(--me)}
+.board .row.me{color:var(--me)}
+.bars{display:grid;gap:6px;margin-top:10px}
+.br{display:grid;grid-template-columns:8em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
+.br .t{height:10px;border-radius:3px;background:#1d2127;overflow:hidden}.br .t i{display:block;height:100%;background:var(--g)}
+.br.me .t i{background:var(--me)}.br.me{color:var(--me);font-weight:700}
+.br span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+/* link */
+.acc{display:grid;gap:10px}
+.acc>div{display:flex;align-items:center;gap:14px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
+.acc .grow{flex:1;min-width:180px}
+.ok{color:var(--g);font-weight:700;font-size:14px}
+.code{font-size:34px;font-weight:700;letter-spacing:.18em;color:var(--g);text-shadow:0 0 14px #2bd96b77;background:#08090b;border:1px dashed #2bd96b66;border-radius:8px;padding:6px 14px;display:inline-block}
+.chat{background:#0e0e10;border-radius:10px;padding:12px 14px;font:14px/1.5 system-ui,sans-serif;margin-top:12px}
+.chat p{margin:3px 0}
+/* points table */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px}
+td.n{text-align:right;font-weight:700;white-space:nowrap;color:var(--g);font-variant-numeric:tabular-nums}
+.goals{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.goals span{font-size:12px;padding:2px 8px;border-radius:99px;background:#1d2127}.goals span.hit{background:#2bd96b33;color:var(--g)}
+/* draw */
+.ovbg{background:#2b2e36 repeating-conic-gradient(#30333c 0 25%,#272a31 0 50%) 0 0/22px 22px;border-radius:10px;padding:14px;container-type:inline-size}
+.ocard{position:relative;display:flex;align-items:center;gap:16px;padding:12px 18px;border-radius:14px;background:linear-gradient(90deg,#460612,#280a5a);font-family:"Saira Condensed","Arial Narrow",sans-serif;color:#fff;overflow:hidden;box-shadow:0 5px 18px #0007}
+.ocard::before{content:"";position:absolute;inset:0;border-radius:14px;padding:2px;background:linear-gradient(90deg,#e10600,#9146ff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.ocard .gift{font-size:40px}.ocard .top{font-weight:800;font-size:17px;text-transform:uppercase;display:flex;gap:8px;align-items:center}.ocard .top em{font-style:normal;color:#ff8fd0}
+.ocard .nm{font-weight:800;font-size:38px;line-height:1;text-transform:uppercase;white-space:nowrap}
+.ocard .ln{display:flex;gap:12px;align-items:center;font-size:15px;font-weight:600;color:#ffffffa0;text-transform:uppercase;margin-top:4px}
+.ocard .bar{width:150px;height:7px;border-radius:4px;background:#ffffff29}.ocard .bar b{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#d4464a,#c4509f,#8a6cd0);box-shadow:0 0 12px #c4509f88}
+.dock{background:#0e1116;font:13px/1.35 system-ui,sans-serif;border:1px solid #262d36;border-radius:6px;overflow:hidden;margin-top:14px}
+.dock header{display:flex;padding:8px 10px;border-bottom:1px solid #262d36;color:#8b949e;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.dock header span{margin-left:auto;letter-spacing:0;text-transform:none}
+.dock .bd{padding:10px;display:grid;gap:8px}
+.dock .ready{background:#3b2e0a;border:1px solid #d29922;color:#f0c75e;border-radius:6px;padding:8px 10px;font-weight:700}
+.dock button{font:800 15px system-ui,sans-serif;min-height:42px;border-radius:6px;background:#3fb950;color:#04150a;text-transform:uppercase}
+.steps{counter-reset:s;display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#08090b;border:1px solid #2bd96b66;color:var(--g);font-weight:700}
+@media(max-width:820px){.g2{grid-template-columns:minmax(0,1fr)}.ladder{height:110px}.ladder div{font-size:0}.br{grid-template-columns:6.5em minmax(0,1fr) 3em}}
+@media(max-width:600px){table{font-size:14px}}
+</style>
+<style>
+/* giveaway v2 live site additions */
+.nav .wrap{justify-content:space-between}
+.nav .me{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim)}
+.nav .me a{color:var(--dim)}
+.preview{background:#2f8bff1a;color:#9cc7ff;font-size:13px;text-align:center;padding:6px 12px}
+.fig{position:relative;aspect-ratio:1;max-width:520px;width:100%;margin:0 auto}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wheel{transform-box:fill-box;transform-origin:50% 50%;transition:transform 6.5s cubic-bezier(.12,.7,.08,1)}
+.fig.dim .wheel{opacity:.25;filter:grayscale(1)}
+.ring{width:min(200px,60vw);aspect-ratio:1;margin:10px auto;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:72px;color:var(--g);text-shadow:0 0 18px #2bd96b88}
+.status{font-weight:700;font-size:20px;min-height:30px;margin-top:12px}
+.toggle{display:flex;align-items:center;gap:14px;padding:14px;border-radius:10px;background:var(--card2);border:1px solid var(--line);cursor:pointer;margin-top:14px}
+.toggle input{appearance:none;flex:none;width:54px;height:30px;border-radius:99px;background:#2a2f37;position:relative;cursor:pointer;margin:0}
+.toggle input::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#8d96a3;transition:.2s}
+.toggle input:checked{background:#2bd96b55}.toggle input:checked::after{left:28px;background:var(--g);box-shadow:0 0 10px var(--g)}
+.msg{margin-top:10px;font-weight:600}.msg.bad{color:#ff7a85}.msg.good{color:var(--g)}
+.empty{color:var(--dim);font-size:14px;padding:10px 0}
+a.btn{text-decoration:none;font:600 15px "Chakra Petch",sans-serif;border-radius:6px;min-height:46px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-transform:uppercase;letter-spacing:.04em}
+footer{border-top:1px solid var(--line);background:#08090b;margin-top:20px}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;padding-block:26px;font-size:14px;color:var(--dim)}
+footer a{color:var(--dim)}
+@media(prefers-reduced-motion:reduce){.wheel{transition:none}}
+</style>
+</head>
+<body>
+<div class="preview" id="preview" hidden>Preview with sample numbers. The giveaway goes live soon; logins already work.</div>
+<header class="nav"><div class="wrap"><a class="logo" href="/giveaway" style="text-decoration:none;color:inherit"><i></i>GreMi_Gaming</a><span class="me" id="navMe"></span></div></header>
+<main class="wrap">
+  <nav class="tabs" id="tabs"><a href="#bar">Community bar</a><a href="#tickets">My tickets</a><a href="#link">Log in</a><a href="#points">How points work</a><a href="#draw">Draw</a></nav>
+
+<section id="v-bar">
+  <div class="dash">
+    <div class="dtop">
+      <div><span class="lvl" id="lvl">Level 1</span><div class="prize" id="prize">€10 gift card</div><div class="small" style="margin-top:6px" id="barText">Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.</div></div>
+      <div class="pts"><span class="small">Community points</span><b id="ptsTxt">0 / 2,000</b><span class="small" id="togo"></span></div>
+    </div>
+    <div class="leds" id="leds"></div>
+    <div class="dstats">
+      <div class="ds"><small>Pace this bar</small><b id="pace">–</b></div>
+      <div class="ds"><small>Last bar</small><b id="lastPace">–</b></div>
+      <div class="ds"><small id="nextLbl">If it stays faster</small><b id="nextLvl">–</b></div>
+      <div class="ds"><small>People with points</small><b id="people">0</b></div>
+    </div>
+  </div>
+  <div class="g2" style="margin-top:24px">
+    <div class="card"><h3>Latest points</h3><div class="feed" id="feed" style="margin-top:6px"></div></div>
+    <div class="card"><h3>Levels</h3><p class="small" style="margin:6px 0 0">Each level needs 500 more points and adds €2. After every giveaway: filled faster than the bar before, up one level. Slower, down one (never below level 1).</p>
+      <div class="ladder" id="ladder"></div><div class="ladx" id="ladx"></div><p class="small" id="lastWin" style="margin:12px 0 0"></p></div>
+  </div>
+</section>
+
+<section id="v-tickets">
+  <div class="g2">
+    <div class="card" id="myCard"></div>
+    <div>
+      <div class="card"><h3>Discord ticket boost</h3><p class="small" style="margin:6px 0 10px">Connect Discord and your roles multiply your tickets. Boosts add up, capped at +<span id="cap">50</span>%.</p>
+        <div class="rows small" id="boosts"></div></div>
+      <div class="card" style="margin-top:16px"><h3>Most tickets this bar</h3><div class="bars" id="board"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-link">
+  <div class="g2">
+    <div>
+      <h1>Log in with the platform you watch on</h1>
+      <p class="lead">Twitch, YouTube or TikTok: pick one, they're equal. Your points and the claim chat follow that platform. Discord is an extra on top.</p>
+      <div class="acc" id="acc"></div>
+      <div class="acc" style="margin-top:18px"><div style="border-style:dashed"><span class="lg dc" data-ico="dc"></span><span class="grow"><b>Then add Discord</b> <span class="small">(optional, any platform)</span><br><span class="small">Your roles give the ticket boost, and you can turn on the giveaway ping.</span></span><span id="dcBtn"></span></div></div>
+      <label class="toggle" id="pingRow" hidden><input type="checkbox" id="ping"><span><b>Ping me when the bar is full</b><br><span class="small">Gives you the Giveaway Ping role in Discord. Turn off any time.</span></span></label>
+      <p class="msg" id="pingMsg"></p>
+      <p class="small" style="margin-top:14px">Watch on more than one platform? Once logged in, add the others the same way and all your points land on one account.</p>
+    </div>
+    <div class="card" id="codeCard">
+      <h3 id="codeTitle">Logging in with YouTube or TikTok</h3>
+      <ol class="steps" style="margin-top:14px">
+        <li><span>Click <b>Log in with YouTube</b> or <b>Log in with TikTok</b>. This page shows your code, like <b>!login 4821</b>.</span></li>
+        <li><span>Type it in GreMi's live chat on that platform while he's live. This page waits for it.</span></li>
+        <li><span>Race Control sees it in chat and logs you in as that name. No password, no typos: the name comes from chat itself.</span></li>
+      </ol>
+      <div id="codeBox" style="margin-top:16px"></div>
+      <p class="small" style="margin:12px 0 0">The code works once, for 10 minutes, and only while GreMi is live there. Real "Log in with TikTok / Google" buttons come later, once TikTok and Google approve the app; your account stays the same.</p>
+    </div>
+  </div>
+</section>
+
+<section id="v-points">
+  <div class="g2">
+    <div class="card"><h3>How you earn points</h3>
+      <table><thead><tr><th>What</th><th>Where</th><th style="text-align:right">Points</th></tr></thead><tbody id="rates"></tbody></table>
+      <p class="small" style="margin:12px 0 0">YouTube has no paid support yet (the channel isn't monetised), so YouTube counts chat only.</p>
+    </div>
+    <div>
+      <div class="card"><h3>TikTok goals this stream</h3><p class="small" style="margin:6px 0 0">Each goal reached gives 50 points to everyone who helped reach it.</p>
+        <p style="margin:12px 0 0"><b>Likes</b></p><div class="goals" id="gl"></div>
+        <p style="margin:12px 0 0"><b>Follows</b></p><div class="goals" id="gf"></div></div>
+      <div class="card" style="margin-top:16px"><h3>No login needed to save points</h3><p class="small" style="margin:6px 0 14px">Points are counted by your name on each platform, logged in or not. You only need to sign up when the bar is full, here or with !giveaway in chat.</p><h3>Fair play</h3><p class="small" style="margin:6px 0 0">Chat only counts in 30-minute blocks with 5+ different messages; repeated or copy-paste messages don't count. Watch time counts while you're in the Twitch stream. Points only fill the bar: joining and winning stay free for everyone.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-draw">
+  <div class="g2">
+    <div id="drawLeft"></div>
+    <div><div class="fig" id="wf"></div><p class="small" style="text-align:center" id="wheelNote"></p></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><span>GreMi_Gaming · F1 lobbies on Twitch, YouTube and TikTok</span><a href="https://www.twitch.tv/gremi_gaming">Twitch</a><a href="https://gremigaming.github.io/race-stats/">GridMi stats</a><a href="/giveaway/terms">Giveaway rules and terms</a><a href="/giveaway/privacy">Privacy</a></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=n=>Math.round(n).toLocaleString("en-US");
+const SV={
+ tw:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>',
+ tt:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+ yt:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M9 7v10l8-5z"/></svg>',
+ dc:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.2a18.4 18.4 0 0 0-5.5 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.5 9 -.3 13.6.1 18a19.9 19.9 0 0 0 6 3l1.3-2c-.7-.3-1.3-.6-1.9-.9l.4-.3a14.2 14.2 0 0 0 12.1 0l.4.3c-.6.3-1.2.6-1.9.9l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.6zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>'};
+const lg=p=>`<span class="lg ${p}">${SV[p]||""}</span>`;
+const PN={tw:"Twitch",yt:"YouTube",tt:"TikTok"};
+const REASON={late_follow:"you need to follow from before the bar filled.",yt_not_chatted:"on YouTube you need to have chatted this stream before the bar filled.",yt_not_sub:"you need to be subscribed on YouTube.",too_late:"the check wasn't finished before the draw.",no_tickets:"you need at least 100 points this bar for a ticket."};
+document.querySelectorAll("[data-ico]").forEach(e=>e.innerHTML=SV[e.dataset.ico]);
+const params=new URLSearchParams(location.search);
+// served from another address (GitHub Pages): the backend is named in <meta name="giveaway-api">,
+// and the login is kept here and sent as a header instead of a cookie
+const API=(document.querySelector('meta[name="giveaway-api"]')?.content||"").replace(/\/$/,"");
+const keep={get(){try{return localStorage.getItem("gw_login")||""}catch(e){return ""}},set(v){try{v?localStorage.setItem("gw_login",v):localStorage.removeItem("gw_login")}catch(e){}}};
+let LOGIN=API?keep.get():"";
+if(API&&params.get("t")){LOGIN=params.get("t");keep.set(LOGIN);history.replaceState(null,"",location.pathname+location.hash)}
+function api(path,opts={}){const h=Object.assign({},opts.headers||{});if(LOGIN)h["X-Giveaway-Token"]=LOGIN;return fetch(API+path,Object.assign({},opts,{headers:h}))}
+const authUrl=w=>API+"/giveaway/auth/"+w+(API?"?front=1"+(LOGIN?"&t="+encodeURIComponent(LOGIN):""):"");
+
+// ---------------------------------------------------------------- sample data (preview)
+const DEMO_STATE={now:Date.now()/1000,enabled:false,bar:{n:7,level:3,goal:3000,euro:14,status:"filling",points:2140,full_at:null},pace:412,prev_pace:380,
+ next_if_faster:{level:4,goal:3500,euro:16},next_if_slower:{level:2,goal:2500,euro:12},people:47,
+ ladder:Array.from({length:11},(_,i)=>({level:i+1,goal:2000+500*i,euro:10+2*i})),
+ feed:[["tw","kerbhopper","Sub, Tier 1",250],["tt","rosie_rides","Like goal 4k",50],["tw","turn1tom","120 bits",120],["yt","slipstreamsam","Chat, 30 min",10],["tw","apexlilly","Watching",25],["tt","apex.lilly","Follow goal 20",50],["tw","pitlanepia","Followed",50]].map(f=>({p:f[0],name:f[1],what:f[2],pts:f[3]})),
+ board:[["kerbhopper",18],["drsdaisy",14],["tyrewhispr",11],["apexlilly",7],["flatoutfin",6],["turn1tom",4]].map(b=>({name:b[0],tickets:b[1]})),
+ signed_up:0,tickets_in:0,refused:0,wheel:[],draw:null,last:{level:2,euro:12,winner:"drsdaisy",pace:380},live:true,
+ tiktok:{likes:5200,like_goal:8000,follows:23,follow_goals_hit:2},
+ rates:{sub_tier:{"1000":250,"2000":500,"3000":1250},bit:1,watch_per_hour:25,chat_block:10,twitch_follow:50,tiktok_goal:50},
+ boosts:[],boost_cap:50,per_ticket:100};
+const DEMO_WHEEL=[["apexlilly",7],["kerbhopper",18],["slipstreamsam",2],["boxboxbram",5],["turn1tom",4],["pitlanepia",3],["drsdaisy",14],["mediumMila",3],["flatoutfin",6],["tyrewhispr",11],["blueflagbo",2],["rosie_rides",4]].map(w=>({name:w[0],tickets:w[1]}));
+const DEMO_ME={logged_in:true,ids:[{p:"tw",name:"apexlilly"},{p:"tt",name:"apex.lilly"}],discord:{name:"ApexLilly",ping:true},points:635,
+ parts:[["Sub, Tier 1","tw",250],["150 bits","tw",150],["Watching","tw",75],["Chat, 30 min","tw",60],["Like goal 4k","tt",50],["Follow goal 20","tt",50]].map(p=>({what:p[0],p:p[1],pts:p[2]})),
+ boosts:[{label:"SR rank A",pct:15},{label:"Server Booster",pct:5},{label:"OG",pct:5}],boost:25,tickets:7,signup:null,winner:false};
+const BOOST_ROWS=[["Twitch sub role or Server Booster","+5%"],["SR rank C / B / A / S / S+","+5 / 10 / 15 / 20 / 25%"],["VIP or OG","+5%"],["Award role (Most Wins, Cleanest…)","+5% each"],["Simgasm Buyer","+5%"]];
+
+let S=null,ME={logged_in:false},demo=params.has("demo"),offset=0,shownSeq=null,rot=0,codeWait=null;
+const now=()=>Date.now()/1000+offset;
+
+async function load(){
+  try{
+    const r=await api("/giveaway/state.json",{cache:"no-store"});S=await r.json();
+    offset=S.now-Date.now()/1000;
+    if(!S.enabled)demo=true;
+    const m=await api("/giveaway/me.json",{cache:"no-store"});ME=await m.json();
+  }catch(e){demo=true}
+  if(demo){S=structuredClone(DEMO_STATE);S.now=Date.now()/1000;offset=0;
+    const st=params.get("demo");if(st==="signup"||st==="draw"){S.bar.status="signup";S.bar.points=S.bar.goal;S.wheel=DEMO_WHEEL;S.signed_up=DEMO_WHEEL.length;S.tickets_in=DEMO_WHEEL.reduce((a,w)=>a+w.tickets,0)}
+    if(!ME.logged_in)ME=structuredClone(DEMO_ME)}
+  $("preview").hidden=!demo;
+  render();
+}
+
+// ---------------------------------------------------------------- the bar
+const REV=i=>i<10?"#2bd96b":i<16?"#ff2b3a":"#2f8bff";
+function renderBar(){
+  const b=S.bar,full=b.status!=="filling";
+  $("lvl").textContent="Level "+b.level;$("prize").textContent=`€${b.euro} gift card`;
+  $("ptsTxt").textContent=`${num(b.points)} / ${num(b.goal)}`;
+  $("togo").textContent=full?"Bar full!":`${num(b.goal-b.points)} to go`;
+  $("barText").textContent=b.status==="filling"?"Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.":b.status==="signup"?"The bar is full! Sign up now (Draw tab or !giveaway in chat). Sign-up stays open until GreMi presses Draw.":"GreMi is drawing the winner now.";
+  const on=Math.round(Math.min(1,b.points/b.goal)*20);
+  $("leds").innerHTML=Array.from({length:20},(_,i)=>`<i class="${i<on?"on":""}" style="--c:${REV(i)}"></i>`).join("");
+  const faster=S.pace&&S.prev_pace?S.pace>=S.prev_pace:null;
+  $("pace").innerHTML=S.pace?`<span class="${faster===false?"dn":"up"}">${num(S.pace)} pts/h ${faster===false?"▼":faster?"▲":""}</span>`:"–";
+  $("lastPace").textContent=S.prev_pace?num(S.prev_pace)+" pts/h":"–";
+  const nx=faster===false?S.next_if_slower:S.next_if_faster;
+  $("nextLbl").textContent=faster===false?"If it stays slower":"If it stays faster";
+  $("nextLvl").textContent=S.prev_pace?`Next: Level ${nx.level} · €${nx.euro}`:"First bar: same level";
+  $("people").textContent=S.people;
+  $("feed").innerHTML=S.feed.length?S.feed.map(f=>`<div class="row"><span class="who">${lg(f.p)}<b>${esc(f.name)}</b><span class="small">${esc(f.what)}</span></span><span class="up">+${num(f.pts)}</span></div>`).join(""):`<p class="empty">No points yet this bar. Subs, bits, follows, watching and chatting all count.</p>`;
+  $("ladder").innerHTML=S.ladder.map(l=>`<div class="${l.level===b.level?"cur":l.level<b.level?"past":""}" style="height:${30+l.level*6.3}%">€${l.euro}</div>`).join("");
+  $("ladx").innerHTML=S.ladder.map(l=>`<span>L${l.level}<br>${(l.goal/1000).toFixed(1)}k</span>`).join("");
+  $("lastWin").textContent=S.last?(S.last.winner?`Last giveaway: ${S.last.winner} won €${S.last.euro} (Level ${S.last.level}).`:`Last bar (Level ${S.last.level}) had no winner.`):"";
+}
+
+// ---------------------------------------------------------------- my tickets
+function renderMine(){
+  $("cap").textContent=S.boost_cap;
+  $("boosts").innerHTML=BOOST_ROWS.map(b=>`<div class="row"><span>${b[0]}</span><span>${b[1]}</span></div>`).join("");
+  const mx=Math.max(1,...S.board.map(b=>b.tickets)),mine=new Set((ME.ids||[]).map(i=>i.name));
+  $("board").innerHTML=S.board.length?S.board.map(b=>`<div class="br${mine.has(b.name)?" me":""}"><span>${esc(b.name)}</span><span class="t"><i style="width:${b.tickets/mx*100}%"></i></span><span>${b.tickets}</span></div>`).join(""):`<p class="empty">Nobody has a ticket yet this bar.</p>`;
+  if(!ME.logged_in){$("myCard").innerHTML=`<h3>Your tickets</h3><p class="small" style="margin:8px 0 14px">Log in to see your points from every platform in one place. You don't need to log in to collect points: they're saved under your name in chat.</p><a class="btn" href="#link" style="background:var(--g);color:#05140a">Log in</a>`;return}
+  const cols={tw:["#9146ff","#b48bff","#7a3fe0"],tt:["#25f4ee","#ff2b6a"],yt:["#ff0033"]},ci={};
+  const parts=ME.parts.map(p=>{const c=cols[p.p]||["#2bd96b"];ci[p.p]=(ci[p.p]||0)+1;return{...p,c:c[(ci[p.p]-1)%c.length]}});
+  const tot=Math.max(1,parts.reduce((a,p)=>a+p.pts,0)),per=S.per_ticket;
+  const su=ME.signup;
+  $("myCard").innerHTML=`<div class="who" style="flex-wrap:wrap;gap:6px">${ME.ids.map(i=>`<span class="chip" style="background:${i.p==="tw"?"#9146ff33":i.p==="tt"?"#25f4ee22":"#ff003322"};color:${i.p==="tw"?"#d6c2ff":i.p==="tt"?"#9ff8f5":"#ffb3c1"}">${PN[i.p]} · ${esc(i.name)}</span>`).join("")}${ME.discord?`<span class="chip">Discord · ${esc(ME.discord.name)}</span>`:""}</div>
+   <div style="display:flex;align-items:end;gap:18px;margin-top:18px;flex-wrap:wrap"><div class="big">${ME.tickets}</div><div><h3>ticket${ME.tickets===1?"":"s"} this bar</h3><span class="small">from ${num(ME.points)} points · ${su?su.status==="in"?`you're in the wheel with ${su.tickets}`:su.status==="pending"?"sign-up being checked…":"sign-up refused: "+esc(REASON[su.reason]||su.reason):"the tickets you bring when you sign up"}</span></div></div>
+   ${parts.length?`<div class="split">${parts.map(p=>`<i style="width:${p.pts/tot*100}%;background:${p.c}"></i>`).join("")}</div><div class="key">${parts.map(p=>`<span style="--c:${p.c}">${esc(p.what)}</span>`).join("")}</div>`:""}
+   <div class="rows" style="margin-top:12px">${parts.map(p=>`<div class="row"><span>${esc(p.what)} <span class="small">· ${PN[p.p]}</span></span><span>${num(p.pts)}</span></div>`).join("")}<div class="row"><span><b>Points this bar</b></span><span>${num(ME.points)}</span></div></div>
+   <div class="math">${num(ME.points)} pts ÷ ${per} = ${(ME.points/per).toFixed(2)} tickets${ME.boost?` × <b>${(1+ME.boost/100).toFixed(2)}</b> Discord boost`:""} = <b>${ME.tickets} ticket${ME.tickets===1?"":"s"}</b></div>
+   ${ME.boosts.length?`<div class="boost">${ME.boosts.map(b=>`<span class="chip">${esc(b.label)} +${b.pct}%</span>`).join("")}</div>`:ME.discord?"":`<p class="small">Connect Discord on the Log in tab for a ticket boost from your roles.</p>`}
+   <p class="small" style="margin:12px 0 0">1 ticket per ${per} points, rounded down after the boost. Points start at 0 again on every new bar.</p>`;
+}
+
+// ---------------------------------------------------------------- log in
+function renderLink(){
+  const has=p=>(ME.ids||[]).find(i=>i.p===p);
+  const row=(p,how,btn)=>{const h=has(p);return `<div>${lg(p)}<span class="grow"><b>${PN[p]}</b><br><span class="small">${h?"Logged in as "+esc(h.name):how}</span></span>${h?'<span class="ok">✓ Connected</span>':btn}</div>`};
+  $("acc").innerHTML=row("tw",S.twitch_oauth===false?"Log in with a code in Twitch chat, during a stream.":"Log in with your Twitch account. Works any time.",(S.twitch_oauth===false?`<button class="tw" data-code="tw">Log in with Twitch</button>`:`<a class="btn tw" href="${authUrl("twitch")}">Log in with Twitch</a>`))
+   +row("yt","Log in with a code in YouTube chat, during a stream.",`<button class="yt" data-code="yt">Log in with YouTube</button>`)
+   +row("tt","Log in with a code in TikTok chat, during a stream.",`<button class="tt" data-code="tt">Log in with TikTok</button>`);
+  $("acc").querySelectorAll("[data-code]").forEach(b=>b.addEventListener("click",()=>getCode(b.dataset.code)));
+  $("dcBtn").innerHTML=ME.discord?`<span class="ok">✓ ${esc(ME.discord.name)}</span>`:ME.logged_in?`<a class="btn dc" href="${authUrl("discord")}">Connect Discord</a>`:`<span class="small">Log in first</span>`;
+  $("pingRow").hidden=!ME.discord;if(ME.discord)$("ping").checked=ME.discord.ping;
+  const n=$("navMe");n.innerHTML=ME.logged_in?`${esc(ME.ids[0]?.name||"")} · <a href="#" id="logout">Log out</a>`:`<a href="#link">Log in</a>`;
+  if(demo)n.innerHTML=`${esc(ME.ids?.[0]?.name||"")} <span class="small">(sample)</span>`;
+  $("logout")?.addEventListener("click",async e=>{e.preventDefault();try{await api("/giveaway/api/logout",{method:"POST"})}catch(x){}LOGIN="";keep.set("");ME={logged_in:false};render()});
+}
+async function getCode(p){
+  if(demo){$("codeBox").innerHTML=`<span class="code">!login 4821</span><p class="small">Sample code (preview).</p>`;$("codeCard").scrollIntoView({behavior:"smooth"});return}
+  const r=await api("/giveaway/api/code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform:p})});
+  const d=await r.json();if(!d.code)return;if(d.token&&API){LOGIN=d.token;keep.set(LOGIN)}
+  $("codeTitle").textContent=`Logging in with ${PN[p]}`;
+  $("codeBox").innerHTML=`<p>Type this in GreMi's ${PN[p]} live chat:</p><span class="code">!login ${d.code}</span><p class="small" id="codeWait">Waiting for it in chat… (${d.minutes} minutes)</p>`;
+  $("codeCard").scrollIntoView({behavior:"smooth",block:"start"});
+  const until=Date.now()+d.minutes*60000,count=(ME.ids||[]).length;clearInterval(codeWait);
+  codeWait=setInterval(async()=>{const m=await (await api("/giveaway/me.json",{cache:"no-store"})).json();
+    if(m.logged_in&&m.ids.length>count){clearInterval(codeWait);ME=m;render();$("codeBox").innerHTML=`<p class="msg good">✓ Logged in as ${esc(m.ids[m.ids.length-1].name)} on ${PN[p]}.</p>`}
+    else if(Date.now()>until){clearInterval(codeWait);$("codeWait").textContent="The code expired. Make a new one."}},3000);
+}
+$("ping").addEventListener("change",async e=>{if(demo)return;const on=e.target.checked;
+  const r=await api("/giveaway/api/ping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({on})});const d=await r.json();
+  $("pingMsg").className="msg "+(d.error?"bad":"good");
+  $("pingMsg").textContent=d.error==="not_member"?"Join the GreMi_Gaming Discord first, then try again.":d.error?"That didn't work, try again later.":on?"You'll get a ping when the bar is full.":"Ping turned off."});
+
+// ---------------------------------------------------------------- points
+function renderPoints(){
+  const r=S.rates,t=r.sub_tier;
+  $("rates").innerHTML=[["Sub or gifted sub, Tier 1 / 2 / 3 (the gifter gets the points)","Twitch",`${num(t["1000"])} / ${num(t["2000"])} / ${num(t["3000"])}`],["Bits","Twitch",`${r.bit} per bit`],["Watching the stream","Twitch",`${r.watch_per_hour} per hour`],["Chatting: 30 min with 5+ different messages","Twitch, YouTube, TikTok",r.chat_block],["Follow (once)","Twitch",r.twitch_follow],["Helping reach a like or follow goal","TikTok",`${r.tiktok_goal} per goal`]]
+    .map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td class="n">${x[2]}</td></tr>`).join("");
+  const tk=S.tiktok,lgs=[];for(let g=1000;lgs.length<7;g*=2)lgs.push(g);
+  $("gl").innerHTML=lgs.map(g=>`<span class="${tk.likes>=g?"hit":""}">${g>=1000?g/1000+"k":g}</span>`).join("")+`<span>${num(tk.likes)} likes</span>`;
+  $("gf").innerHTML=[10,20,50,100,200,500].map((g,i)=>`<span class="${i<tk.follow_goals_hit?"hit":""}">${g}</span>`).join("")+`<span>${tk.follows} follows</span>`;
+}
+
+// ---------------------------------------------------------------- draw and wheel
+const COLS=["#1a1e24","#262b33","#14361f","#3a1416","#13233f","#20252d"];
+function slices(){
+  const w=(S.wheel||[]).slice().sort((a,b)=>b.tickets-a.tickets),top=w.slice(0,16),rest=w.slice(16);
+  if(rest.length)top.push({name:`+${rest.length} more`,tickets:rest.reduce((a,x)=>a+x.tickets,0),more:true});
+  return top;
+}
+function wheelSvg(list,me){
+  const total=list.reduce((a,p)=>a+p.tickets,0)||1;let a=0,g="";const P=(r,an)=>`${200+r*Math.cos(an)} ${200+r*Math.sin(an)}`;
+  if(!list.length)g=`<circle cx="200" cy="200" r="184" fill="#15181d"/>`;
+  list.forEach((p,i)=>{const sw=p.tickets/total*360,a0=(a-90)*Math.PI/180,a1=(a+Math.min(sw,359.99)-90)*Math.PI/180,isMe=me.has(p.name),c=isMe?"#ffb000":COLS[i%COLS.length];
+    g+=`<path d="M200 200 L${P(184,a0)} A184 184 0 ${sw>180?1:0} 1 ${P(184,a1)}Z" fill="${c}" stroke="#08090b" stroke-width="2"/><path d="M${P(178,a0+.01)} A178 178 0 ${sw>180?1:0} 1 ${P(178,a1-.01)}" fill="none" stroke="${isMe?"#ffb000":["#2bd96b","#ff2b3a","#2f8bff"][i%3]}" stroke-width="4"/>`;
+    if(sw>12)g+=`<text x="366" y="200" transform="rotate(${a+sw/2-90} 200 200)" text-anchor="end" dominant-baseline="middle" font-family="Chakra Petch,sans-serif" font-weight="700" font-size="${sw>24?17:13}" fill="${isMe?"#0b0d12":"#fff"}">${esc(p.name.length>14?p.name.slice(0,13)+"…":p.name)}</text>`;
+    p.mid=a+sw/2;a+=sw});
+  return `<svg viewBox="0 0 400 400" role="img" aria-label="Giveaway wheel"><circle cx="200" cy="200" r="198" fill="#08090b" stroke="#2bd96b55" stroke-width="2"/><g class="wheel" style="transform:rotate(${rot}deg)">${g}</g><circle cx="200" cy="200" r="40" fill="#08090b" stroke="#2bd96b" stroke-width="4"/><text x="200" y="208" text-anchor="middle" font-family="Chakra Petch,sans-serif" font-weight="700" font-size="22" fill="#2bd96b">€${S.bar.euro}</text><path d="M200 34 L184 4 L216 4Z" fill="#2bd96b" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+}
+let lastWheelKey="";
+function renderDraw(){
+  const b=S.bar,d=S.draw,me=new Set((ME.ids||[]).map(i=>i.name)),list=slices();
+  const key=JSON.stringify(list.map(p=>[p.name,p.tickets]))+(d?d.seq:"");
+  if(key!==lastWheelKey||!$("wf").firstChild){lastWheelKey=key;$("wf").innerHTML=wheelSvg(list,me)}
+  $("wf").classList.toggle("dim",b.status==="filling");
+  $("wheelNote").textContent=b.status==="filling"?"The wheel fills with everyone who signs up once the bar is full.":`${S.signed_up} signed up · ${S.tickets_in} tickets`;
+  if(d&&d.seq!==shownSeq&&d.status!=="empty"&&d.name){shownSeq=d.seq;const p=list.find(x=>x.name===d.name)||list.find(x=>x.more);
+    if(p){const left=Math.max(0,d.claim_from-now());const el=$("wf").querySelector(".wheel");
+      el.style.transitionDuration=Math.max(.3,left-.5)+"s";rot+=360*Math.max(1,Math.round(left))+(360-((rot%360)+p.mid)%360);
+      requestAnimationFrame(()=>el.style.transform=`rotate(${rot}deg)`)}}
+  let h="";
+  if(b.status==="filling"){
+    h=`<h2>When the bar is full</h2><ol class="steps" style="margin-top:16px">
+     <li><span><b>Bar full: sign-up opens.</b> It stays open until GreMi presses Draw now. Race Control pings Giveaway Ping in Discord and posts in Twitch, YouTube and TikTok chat. Points stop counting for this bar.</span></li>
+     <li><span><b>Sign up to take part.</b> Here with the Join button, or type <b>!giveaway</b> in chat on any platform. Twitch and TikTok: you must follow GreMi from before the bar filled. YouTube: you must have chatted in this stream before the bar filled and be subscribed (if your subscriptions are private: have chatted in an earlier stream too).</span></li>
+     <li><span><b>GreMi presses Draw now.</b> Sign-up closes that moment and the wheel spins.</span></li>
+     <li><span><b>30 seconds.</b> The winner types anything in the chat of a platform they're signed up with. No message: the wheel spins again without them.</span></li>
+     <li><span><b>Next bar.</b> The level goes up or down by pace, the new bar starts at 0.</span></li></ol>
+     <p class="small" style="margin-top:14px">The bar is at ${num(b.points)} of ${num(b.goal)} points.</p>`;
+  }else if(b.status==="signup"){
+    const su=ME.signup;
+    const btn=!ME.logged_in?`<a class="btn" href="#link" style="background:var(--g);color:#05140a;width:100%">Log in to join</a>`:
+      su&&su.status==="in"?`<button disabled style="width:100%">You're in with ${su.tickets} ticket${su.tickets===1?"":"s"}</button>`:
+      su&&su.status==="pending"?`<button disabled style="width:100%">Checking…</button>`:
+      ME.tickets<1?`<button disabled style="width:100%">No tickets this bar</button>`:`<button id="joinB" style="width:100%">Join with my ${ME.tickets} ticket${ME.tickets===1?"":"s"}</button>`;
+    h=`<div class="card" style="border-color:#2bd96b55;background:#2bd96b0d"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><span class="small">Sign-up open</span><div style="font-size:34px;font-weight:700;color:var(--g);text-shadow:0 0 14px #2bd96b88;line-height:1">Until the draw</div></div><div style="text-align:right"><span class="small">Level ${b.level}</span><div style="font-size:24px;font-weight:700">€${b.euro} gift card</div></div></div>
+     <div style="margin-top:14px">${btn}</div><p class="msg ${su&&su.status==="refused"?"bad":""}" id="joinMsg">${su&&su.status==="refused"?"Sorry, "+esc(REASON[su.reason]||su.reason):""}</p>
+     <p class="small" style="margin:10px 0 0">Or type <b style="color:var(--ink)">!giveaway</b> in Twitch, YouTube or TikTok chat. ${S.signed_up} signed up so far.</p></div>
+     <p class="small" style="margin-top:14px">Win, and you have 30 seconds to type anything in the chat of a platform you're signed up with.</p>`;
+  }else if(d){
+    const left=d.claim_until-now(),spinning=now()<d.claim_from;
+    if(d.status==="claimed")h=`<h1>🏆 ${esc(d.name)} wins!</h1><p class="lead">Claimed in chat. GG! The next bar has started.</p>`;
+    else if(d.status==="empty")h=`<h1>No entries</h1><p class="lead">The wheel was empty, so the prize stays for the next bar.</p>`;
+    else if(spinning)h=`<h1>Lights out…</h1><p class="lead">GreMi pressed Draw. The wheel is spinning.</p>`;
+    else h=`<h1>${esc(d.name)}, type in chat!</h1><p class="lead">${esc(d.name)} has 30 seconds to type anything in chat. No message, and the wheel spins again without them.</p>
+     <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="var(--g)" stroke-width="8" stroke-dasharray="276.5" style="stroke-dashoffset:${276.5*(1-Math.max(0,left)/30)}"/></svg><b>${Math.max(0,Math.ceil(left))}</b></div>
+     ${ME.winner?`<p class="msg good">That's you! Type in chat now.</p>`:""}`;
+  }
+  $("drawLeft").innerHTML=h;
+  $("joinB")?.addEventListener("click",join);
+}
+async function join(){
+  if(demo){ME.signup={status:"in",tickets:ME.tickets};S.wheel=[...S.wheel.filter(w=>w.name!=="apexlilly"),{name:"apexlilly",tickets:ME.tickets}];return render()}
+  $("joinB").disabled=true;
+  const r=await api("/giveaway/api/join",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});const d=await r.json();
+  if(d.me)ME=d.me;render();
+}
+
+// ---------------------------------------------------------------- tabs and refresh
+const V=["bar","tickets","link","points","draw"];
+function route(){const h=location.hash.slice(1);const v=V.includes(h)?h:(S&&S.bar.status!=="filling"?"draw":"bar");
+  V.forEach(x=>$("v-"+x).classList.toggle("on",x===v));
+  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v))}
+function render(){if(!S)return;renderBar();renderMine();renderLink();renderPoints();renderDraw();route()}
+addEventListener("hashchange",route);
+load();
+setInterval(async()=>{if(demo)return renderDraw();try{const s=await (await api("/giveaway/state.json",{cache:"no-store"})).json();S=s;offset=S.now-Date.now()/1000;
+  if(S.bar.status!=="filling"||Math.random()<.2)ME=await (await api("/giveaway/me.json",{cache:"no-store"})).json();
+  renderBar();renderMine();renderPoints();renderDraw()}catch(e){}},3000);
+setInterval(()=>{if(S&&S.draw&&S.draw.status==="claim")renderDraw()},500);
+if(params.get("login")==="failed"){$("preview").hidden=false;$("preview").textContent="That login didn't work. Please try again."}
+}
+</script>
+</body>
+</html>

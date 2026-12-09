@@ -151,7 +151,11 @@ $HOST {
 		reverse_proxy 127.0.0.1:8100
 	}
 }
+
+# other sites on this server (gremigaming.com: giveaway/setup.sh)
+import /etc/caddy/sites.d/*.caddy
 CADDY
+mkdir -p /etc/caddy/sites.d
 
 systemctl daemon-reload
 systemctl enable -q --now race-live race-live-update.timer
