@@ -19,7 +19,7 @@ import pathlib
 import time
 import unicodedata
 
-from bot import twitch_chat, youtube_chat
+from bot import live_status, twitch_chat, youtube_chat
 
 HERE = pathlib.Path(__file__).resolve().parent
 OVERLAY = HERE / "socials_overlay.html"
@@ -144,6 +144,10 @@ async def run(bot, guild_id):
             else:
                 state["viewers"][key] = {"count": value, "at": now}
         guild = bot.get_guild(guild_id)
+        if tw and tw.broadcaster and "Twitch viewers" not in failed:
+            # fresh Twitch reading this tick: keep the 🔴┃STATUS channel in step
+            live = (state["viewers"].get("twitch") or {}).get("count") is not None
+            await live_status.update(guild, live, twitch_chat.report)
         tiktok = channel_count(guild, "tiktok") if guild else None
         if tiktok is not None:
             state["followers"]["tiktok"] = tiktok
