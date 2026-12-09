@@ -6,9 +6,10 @@ Streamer.bot) for every driver who:
 - lost WARN_RACE (15) or more kick points in that race, or
 - is on WARN_STREAM (30) or more kick points this stream (once per stream);
 - went past a kick line itself (settings kick_race / kick_stream, 25 / 40 since
-  2026-12-09): a public "over the kick line, staff will review" line (GreMi chose
-  this over mods-only). The mods still get their MOD-ALERTS post; the kick stays
-  GreMi's call.
+  2026-12-09): a public 🔴 KICK line asking them to leave and cool down, welcome
+  back next stream. The mods still get their MOD-ALERTS post;
+- hit SR 0 (⛔ BAN, leave the lobby) or dropped under 20 SR this stream (📉 LOW SR),
+  once per stream. Emoji texts GreMi approved 2026-12-09.
 
 Kick points (GreMi 2026-12-09) = the race's penalties with the dirty-streak and
 repeat-habit multipliers, without the SR-tier multiplier; bonuses don't cancel
@@ -111,6 +112,10 @@ def stream_races(safety, si):
     return [(f, per[f]) for f in files]
 
 
+LEAVE = "Time to leave the lobby and cool down for today. You're welcome back next stream 👋"
+LOW_SR = 20          # SR below this gets one heads-up (GreMi 2026-12-09)
+
+
 def message(name, where, race, stream, lines, done):
     """The line for one driver after one race, or None. done = this stream's
     {"warned": [...], "over": [...]} (driver lower names), updated here."""
@@ -124,30 +129,49 @@ def message(name, where, race, stream, lines, done):
             done["warned"].append(key)
             what = (f"over the kick lines of {num(kr)} per race and {num(ks)} per stream" if over_race
                     else f"over the kick line of {num(ks)} per stream")
-            return (f"🛑 {name} lost {num(race)} kick points at {where} and is on −{num(stream)} this stream, "
-                    f"{what}. Staff will review.")
-        return f"🛑 {name} lost {num(race)} kick points at {where}, over the kick line of {num(kr)} in one race. Staff will review."
+            return f"🔴 KICK | {name} lost {num(race)} kick points at {where} and is on −{num(stream)} this stream, {what}. {LEAVE}"
+        return f"🔴 KICK | {name} lost {num(race)} kick points at {where}, over the kick line of {num(kr)} in one race. {LEAVE}"
     if key in done["over"]:
-        return None   # already past the stream line: staff are on it, no more warnings
+        return None   # already past the stream line: no more warnings
     warn_race = race >= WARN_RACE
     warn_stream = stream >= WARN_STREAM and key not in done["warned"]
     if warn_stream:
         done["warned"].append(key)
     if warn_race and warn_stream:
-        return (f"⚠️ {name} lost {num(race)} kick points at {where} and is on −{num(stream)} this stream. "
+        return (f"🟡 WARNING | {name} lost {num(race)} kick points at {where} and is on −{num(stream)} this stream. "
                 f"Kick lines are {num(kr)} per race and {num(ks)} per stream. Clean laps from here please 🙏")
     if warn_race:
-        return f"⚠️ {name} lost {num(race)} kick points at {where}. The kick line is {num(kr)} in one race, so keep it clean next race 🙏"
+        return f"🟡 WARNING | {name} lost {num(race)} kick points at {where}. The kick line is {num(kr)} in one race, so keep it clean next race 🙏"
     if warn_stream:
-        return (f"⚠️ {name} is on −{num(stream)} kick points this stream. The kick line is {num(ks)} per stream, "
+        return (f"🟡 WARNING | {name} is on −{num(stream)} kick points this stream. The kick line is {num(ks)}, "
                 f"so one more messy race could mean a kick.")
+    return None
+
+
+def sr_line(name, driver, si, done):
+    """⛔ ban (SR 0) or 📉 low SR (dropped under LOW_SR this stream), once per stream, or None."""
+    key = name.lower()
+    sr = driver.get("sr")
+    if not isinstance(sr, (int, float)):
+        return None
+    if driver.get("banned") or sr <= 0:
+        if key in done.setdefault("banned", []):
+            return None
+        done["banned"].append(key)
+        return f"⛔ BAN | {name}'s safety rating has dropped to 0, so they're banned from the lobby. Please leave the lobby now 🚪"
+    before = [h.get("sr") for h in driver.get("history") or [] if isinstance(h.get("stream"), int) and h["stream"] < si]
+    was = before[-1] if before and isinstance(before[-1], (int, float)) else 50
+    if sr < LOW_SR <= was and key not in done.setdefault("low", []):
+        done["low"].append(key)
+        return f"📉 LOW SR | {name} dropped to {num(sr)} SR. That's close to a ban at 0, so every clean lap counts now 🙏"
     return None
 
 
 def new_lines(safety, state, now):
     """Lines to post for races not handled yet; updates state. A stream seen for the
     first time (new stream, or the bot restarted without state) only gets lines for its
-    newest race, so a restart never floods chat with old races."""
+    newest race, so a restart never floods chat with old races. Ban / low SR come from the
+    driver's SR now, so only after the driver's newest race of the stream."""
     si = current_stream(safety.get("streams") or [], now)
     if si < 0:
         return []
@@ -160,15 +184,23 @@ def new_lines(safety, state, now):
         state.update({"stream": date, "seen": [f for f, _ in races[:-1]], "warned": [], "over": []})
     settings = safety.get("settings") or {}
     lines = (float(settings.get("kick_race") or KICK_RACE), float(settings.get("kick_stream") or KICK_STREAM))
+    by_name = {d.get("name"): d for d in safety.get("drivers") or []}
+    last = {}
+    for file, drivers in races:
+        for name, _, _ in drivers:
+            last[name] = file
     totals, out = {}, []
     for file, drivers in races:
         fresh = file not in state["seen"]
         for name, pts, part in drivers:
             totals[name] = totals.get(name, 0.0) + part
             if fresh:
-                text = message(name, track(file), pts, totals[name], lines, state)
+                ban = sr_line(name, by_name.get(name) or {}, si, state) if last[name] == file else None
+                text = ban if ban and ban.startswith("⛔") else message(name, track(file), pts, totals[name], lines, state)
                 if text:
                     out.append(text)
+                if ban and not ban.startswith("⛔"):
+                    out.append(ban)
         if fresh:
             state["seen"].append(file)
     return out

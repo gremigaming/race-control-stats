@@ -43,10 +43,10 @@ class KickWarningTests(unittest.TestCase):
     def test_messages(self):
         done = {"warned": [], "over": []}
         both = K.message("Fuller", "Silverstone", 19, 37.5, (25, 40), done)
-        self.assertTrue(both.startswith("⚠️ Fuller lost 19 kick points at Silverstone and is on −37.5 this stream."))
+        self.assertTrue(both.startswith("🟡 WARNING | Fuller lost 19 kick points at Silverstone and is on −37.5 this stream."))
         self.assertIsNone(K.message("Fuller", "Imola", 3, 38, (25, 40), done))  # stream warning only once
         over = K.message("Fuller", "Jeddah", 17, 54.5, (25, 40), done)
-        self.assertIn("over the kick line of 40 per stream. Staff will review.", over)
+        self.assertIn("over the kick line of 40 per stream. Time to leave the lobby", over)
         self.assertIsNone(K.message("Fuller", "Spa", 16, 60, (25, 40), done))   # staff are on it
         self.assertIn("over the kick line of 25 in one race", K.message("NEX", "Brazil", 28.5, 28.5, (25, 40), done))
         self.assertIsNone(K.message("Reeky", "Brazil", 14.9, 14.9, (25, 40), done))
@@ -64,7 +64,19 @@ class KickWarningTests(unittest.TestCase):
         self.assertEqual(K.new_lines(data, state, NOW), [])
         state = {"stream": DAY, "seen": [], "warned": [], "over": []}
         out = K.new_lines(data, state, NOW)
-        self.assertEqual([o.split(" lost")[0] for o in out], ["⚠️ Fuller", "🛑 Fuller", "🛑 NEX"])
+        self.assertEqual([o.split(" lost")[0] for o in out], ["🟡 WARNING | Fuller", "🔴 KICK | Fuller", "🔴 KICK | NEX"])
+
+    def test_ban_and_low_sr_once_after_the_newest_race(self):
+        data = league({"Fuller": [session(FILES[0], item(2)), session(FILES[1], item(2))],
+                       "Bad": [session(FILES[1], item(1))]})
+        data["drivers"][0].update({"sr": 18.5, "history": [{"stream": -1, "sr": 24}]})
+        data["drivers"][1].update({"sr": 0, "banned": True})
+        state = {"stream": DAY, "seen": [], "warned": [], "over": []}
+        out = K.new_lines(data, state, NOW)
+        self.assertEqual(out, ["📉 LOW SR | Fuller dropped to 18.5 SR. That's close to a ban at 0, so every clean lap counts now 🙏",
+                               "⛔ BAN | Bad's safety rating has dropped to 0, so they're banned from the lobby. Please leave the lobby now 🚪"])
+        data["drivers"][0]["history"] = [{"stream": -1, "sr": 19}]   # already under 20 before: nothing
+        self.assertIsNone(K.sr_line("Fuller", data["drivers"][0], 0, {"low": []}))
 
     def test_no_lines_outside_the_stream_day(self):
         data = league({"NEX": [session(FILES[2], item(30))]})
