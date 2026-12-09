@@ -184,14 +184,60 @@ def chat_fill(text):
     """Fills {giveaway} in a Twitch chat timer."""
     if "{giveaway}" not in text:
         return text
+    if v2_on():
+        return text.replace("{giveaway}", "Fill the bar with your points: " + V2_PAGE).replace("  ", " ")
     line = status_line(STATE_NOW, time.time(), load_config()) if STATE_NOW else ""
     return text.replace("{giveaway}", line).replace("  ", " ")
+
+
+def v2_on():
+    """Giveaway v2 (giveaway/config.json enabled) replaces this weekly giveaway: no sub counting,
+    no auto-draw, and the panel in #giveaways explains v2 instead."""
+    try:
+        from bot import giveaway_link
+        return giveaway_link.on()
+    except Exception:
+        return False
+
+
+V2_PAGE = "https://gremigaming.github.io/race-stats/giveaway/"
+
+
+def v2_panel():
+    body = [
+        {"type": 10, "content": "-# COMMUNITY GIVEAWAY\n# 🎁 Fill the bar, win a gift card\n"
+                                "🎮 Steam, EA, Xbox or PlayStation, the winner picks."},
+        {"type": 14, "divider": True, "spacing": 1},
+        {"type": 10, "content": "## ⚡ How it works\n"
+                                "Everything you do on GreMi's streams earns **supporter points** and fills the "
+                                "**community bar**. Watching, chatting, following, subs, bits and TikTok likes all count.\n"
+                                "**Level 1** is 2,000 points for a **€10** gift card. Every level adds 500 points and "
+                                "€2, up to €30. Fill the bar faster than last time and the next one goes up a level."},
+        {"type": 14, "divider": True, "spacing": 2},
+        {"type": 10, "content": "## 🎟️ Joining\n"
+                                "• Every **100 points** you earned this bar = **1 ticket**.\n"
+                                "• When the bar is full, sign-up opens: type **!giveaway** in Twitch, YouTube or TikTok "
+                                "chat, or press Join on the page.\n"
+                                "• You need to follow (Twitch/TikTok) or be subscribed (YouTube) from before the bar filled.\n"
+                                "• GreMi draws at the end of the stream. The winner has **30 seconds** to type in chat, "
+                                "or the wheel spins again.\n"
+                                "• Connect your Discord on the page: some roles (SR rank, booster, sub and more) give extra tickets."},
+        {"type": 14, "divider": True, "spacing": 2},
+        {"type": 10, "content": "-# Watching on TikTok or YouTube? Type **!login** in chat after getting a code on the "
+                                "page to link your account. Joining is free; support never buys tickets directly."},
+        {"type": 1, "components": [
+            {"type": 2, "style": 5, "label": "My points & tickets", "emoji": {"name": "🎟️"}, "url": V2_PAGE},
+            {"type": 2, "style": 5, "label": "Rules", "url": V2_PAGE + "terms/"},
+        ]},
+    ]
+    return {"flags": 1 << 15, "allowed_mentions": {"parse": []},
+            "components": [{"type": 17, "accent_color": 0xE10600, "components": body}]}
 
 
 async def on_sub(sub):
     """A new sub from Twitch: {"user": login, "gift": bool}."""
     state, config = STATE_NOW, load_config()
-    if state is None:
+    if state is None or v2_on():
         return
     what = add_sub(state, sub, time.time(), config)
     if what is None:
@@ -260,7 +306,7 @@ class Runner:
                        json={"content": text, "allowed_mentions": {"parse": [], "users": [str(u) for u in users]}})
 
     async def keep_panel(self, state, config, now, force=False):
-        body = panel(state, config, now, self.entered(state, config))
+        body = v2_panel() if v2_on() else panel(state, config, now, self.entered(state, config))
         if body == self.shown and not force:
             return
         if not force and now - self.edited < PANEL_EVERY:
@@ -345,6 +391,9 @@ class Runner:
     async def step(self):
         global STATE_NOW
         state, config, now = STATE_NOW, load_config(), time.time()
+        if v2_on():  # v2 runs the giveaway now; only keep the #giveaways panel on its v2 text
+            await self.keep_panel(state, config, now)
+            return
         what = due(state, now)
         if what == "draw":
             await self.draw(state, config, now)
@@ -399,7 +448,9 @@ class Runner:
         total, extra = entries(roles, config)
         uid = str(user.id)
         breakdown = f"Base **{config['base']}**" + "".join(f" · {lbl} **+{n}**" for lbl, n in extra)
-        if user.id == self.owner_id:
+        if v2_on():
+            text = f"The giveaway works differently now: earn points on stream and join with !giveaway. Your tickets: {V2_PAGE}"
+        elif user.id == self.owner_id:
             text = "It's your own giveaway, so you can't enter. 😄"
         elif cid == ENTER:
             if config.get("entry_role") and config["entry_role"] not in roles:

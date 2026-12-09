@@ -102,8 +102,8 @@
         "topic": "\\b(giveaways?|give away|winactie|gift ?card|prize|prijs winnen)\\b",
         "cue": "(\\b(how|hoe|when|wanneer|where|waar|who|wie|enter|join|win|meedoen|what|wat)\\b|\\?)"
       },
-      "text": "🎁 Weekly €10 gift card giveaway! {giveaway} Enter on Discord: https://discord.gg/bDga7v97Qq",
-      "ask_text": "🎁 Weekly giveaway: a €10 gift card (Steam, EA, Xbox or PlayStation)! It's drawn 10 minutes after the 5th new sub. {giveaway} Join the Discord and press Enter in #giveaways: https://discord.gg/bDga7v97Qq"
+      "text": "🎁 Community giveaway: watching, chatting, follows, subs and bits earn points and fill the bar. Full bar = sign-up opens, type !giveaway to join with your tickets. Your points: https://gremigaming.github.io/race-stats/giveaway/",
+      "ask_text": "🎁 Community giveaway (gift card from €10, Steam, EA, Xbox or PlayStation): everything you do on stream earns points and fills the bar. 100 points = 1 ticket. When the bar is full, type !giveaway to join; GreMi draws at the end of the stream and the winner has 30 seconds to answer in chat. Your points and tickets: https://gremigaming.github.io/race-stats/giveaway/"
     },
     {
       "id": "subs",

@@ -73,12 +73,16 @@ def send(event):
 def handles(text):
     """True when giveaway v2 answers this chat line, so the old !giveaway timer stays quiet."""
     words = (text or "").strip().lower().split()
-    return ENABLED and words[:1] in (["!giveaway"], ["!login"])
+    return ENABLED and words[:1] in (["!giveaway"], ["!login"], ["!draw"])
 
 
 # ---------------------------------------------------------------- hooks from the chat listeners
 
 def twitch_chat(ev, text):
+    owner = ev.get("chatter_user_id") and ev.get("chatter_user_id") == ev.get("broadcaster_user_id")
+    if owner and (text or "").strip().lower() == "!draw":  # GreMi 9 Dec: the draw from his own chat
+        send({"type": "draw"})
+        return
     send({"type": "chat", "p": "tw", "uid": ev.get("chatter_user_id"),
           "name": ev.get("chatter_user_name") or ev.get("chatter_user_login"), "text": text})
 
