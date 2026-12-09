@@ -1,0 +1,4 @@
+{
+  "about": "Races only the live server has (the PC never saved them). Each uid is copied once to R2 recordings/<uid>.gmtel.gz (live/server.py export_recordings).",
+  "uids": ["50a84f631535caad"]
+}

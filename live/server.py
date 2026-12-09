@@ -447,7 +447,40 @@ async def housekeeping():
                 maps_task = asyncio.create_task(sync_maps())
 
 
+EXPORT_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "export-recordings.json")
+
+
+def export_recordings():
+    """Races the racing PC never saved (9 Dec 2026: the game reused Melbourne's uid for Spa and the
+    recorder dropped it) only exist here. Uids listed in live/export-recordings.json get their recording
+    copied to R2 recordings/<uid>.gmtel.gz once, so race-stats can put it in the telemetry release."""
+    try:
+        with open(EXPORT_LIST, encoding="utf-8") as f:
+            wanted = json.load(f).get("uids") or []
+    except (OSError, ValueError):
+        return
+    s3 = None
+    for uid in wanted:
+        d = os.path.join(DATA_DIR, "sessions", str(uid).lower())
+        if not os.path.isdir(d) or os.path.exists(os.path.join(d, "exported")):
+            continue
+        recs = sorted(n for n in os.listdir(d) if n.endswith(".gmtel.gz"))
+        if not recs:
+            note(f"export {uid}: no recording on disk")
+            continue
+        s3 = s3 or publish.client()
+        with open(os.path.join(d, recs[-1]), "rb") as fh:
+            s3.put_object(Bucket=publish.BUCKET, Key=f"recordings/{uid}.gmtel.gz", Body=fh,
+                          ContentType="application/gzip", CacheControl="no-store")
+        open(os.path.join(d, "exported"), "w").close()
+        note(f"export {uid}: recording {recs[-1]} copied to R2 recordings/")
+
+
 def warm():
+    try:
+        export_recordings()
+    except Exception as ex:
+        note(f"exporting recordings failed: {ex}")
     try:
         final.modules(DATA_DIR)
         if league.needs_reconcile(DATA_DIR):
