@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# One-time setup of gremigaming.com (the giveaway site) on the Hetzner server that already runs
+# One-time setup of the giveaway backend on the Hetzner server that already runs
 # live.gremigaming.com (live/bootstrap.sh). Run it as root on that server:
 #   curl -fsSL https://raw.githubusercontent.com/gremigaming/race-control-stats/main/giveaway/setup.sh | bash
 #
 # It adds the race-giveaway service (giveaway/server.py, standard library only) from the same
-# checkout in /opt/race-live, a Caddy site for gremigaming.com and www.gremigaming.com, and a
-# timer that restarts the service when giveaway/ changes on GitHub (race-live-update pulls).
+# checkout in /opt/race-live, serves it at https://live.gremigaming.com/giveaway (no new DNS), and
+# a timer that restarts the service when giveaway/ changes on GitHub (race-live-update pulls).
+# The page itself is on GitHub Pages for now (GreMi 9 Dec): gremigaming.github.io/race-stats/giveaway.
 # It asks for the Twitch login app and the Discord keys once. Safe to run again; add --keys
 # to type the keys again.
 #
-# Before running it: in Cloudflare DNS add an A record "gremigaming.com" (and a CNAME "www" ->
-# gremigaming.com) pointing to this server's IP, the same IP the "live" record uses.
+# Later, for gremigaming.com: point its DNS here (A record, same IP as "live"), then run it with
+# --domain; the backend moves to https://gremigaming.com/giveaway and serves the page there too.
 set -euo pipefail
 
 DIR=/opt/race-live
@@ -18,6 +19,9 @@ DATA=/var/lib/race-giveaway
 ENV_FILE=/etc/race-giveaway.env
 USER_NAME=race-live
 HOST=gremigaming.com
+LIVE=live.gremigaming.com
+DOMAIN=0
+for a in "$@"; do [ "$a" = "--domain" ] && DOMAIN=1; done
 
 if [ "$(id -u)" != 0 ]; then echo "== Run this as root"; exit 1; fi
 if [ ! -d "$DIR/.git" ]; then echo "== Set up the live server first (live/bootstrap.sh)"; exit 1; fi
@@ -38,7 +42,10 @@ if ! grep -q '^DISCORD_BOT_TOKEN=.' "$ENV_FILE" || [ "${1:-}" = "--keys" ]; then
   printf 'TWITCH_CLIENT_ID=%s\nTWITCH_CLIENT_SECRET=%s\nDISCORD_CLIENT_SECRET=%s\nDISCORD_BOT_TOKEN=%s\n' \
     "$TWID" "$TWSECRET" "$DCSECRET" "$DCBOT" >> "$ENV_FILE"
 fi
-grep -q '^GIVEAWAY_URL=' "$ENV_FILE" || printf 'GIVEAWAY_URL=https://%s\nGIVEAWAY_STATE=%s/state.json\nGIVEAWAY_PORT=8110\n' "$HOST" "$DATA" >> "$ENV_FILE"
+if [ "$DOMAIN" = 1 ]; then URL="https://$HOST"; else URL="https://$LIVE"; fi
+sed -i '/^GIVEAWAY_URL=/d;/^GIVEAWAY_FRONT=/d' "$ENV_FILE"
+printf 'GIVEAWAY_URL=%s\nGIVEAWAY_FRONT=https://gremigaming.github.io/race-stats/giveaway\n' "$URL" >> "$ENV_FILE"
+grep -q '^GIVEAWAY_STATE=' "$ENV_FILE" || printf 'GIVEAWAY_STATE=%s/state.json\nGIVEAWAY_PORT=8110\n' "$DATA" >> "$ENV_FILE"
 chown root:"$USER_NAME" "$ENV_FILE"
 chmod 640 "$ENV_FILE"
 
@@ -100,8 +107,15 @@ OnUnitActiveSec=2min
 WantedBy=timers.target
 UNIT
 
-echo "== Caddy: https://$HOST"
-mkdir -p /etc/caddy/sites.d
+echo "== Caddy: https://$LIVE/giveaway"
+mkdir -p /etc/caddy/conf.d /etc/caddy/sites.d
+# inside the live.gremigaming.com site (live/bootstrap.sh imports conf.d there)
+cat > /etc/caddy/conf.d/giveaway.caddy <<'CADDY'
+handle /giveaway* {
+	reverse_proxy 127.0.0.1:8110
+}
+CADDY
+if [ "$DOMAIN" = 1 ]; then
 cat > /etc/caddy/sites.d/gremigaming.caddy <<CADDY
 $HOST, www.$HOST {
 	@www host www.$HOST
@@ -110,6 +124,7 @@ $HOST, www.$HOST {
 	reverse_proxy 127.0.0.1:8110
 }
 CADDY
+fi
 # live/bootstrap.sh writes the Caddyfile; it keeps this import line too
 grep -q 'sites.d' /etc/caddy/Caddyfile || printf '\nimport /etc/caddy/sites.d/*.caddy\n' >> /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile >/dev/null
@@ -123,21 +138,19 @@ echo "== Waiting for the HTTPS certificate (up to a minute)"
 ok=0
 for _ in $(seq 1 12); do
   sleep 5
-  if curl -fsS -o /dev/null --max-time 10 "https://$HOST/healthz"; then ok=1; break; fi
+  if curl -fsS -o /dev/null --max-time 10 "$URL/giveaway/state.json"; then ok=1; break; fi
 done
 echo
 if [ "$ok" = 1 ]; then
-  echo "== Done: https://$HOST/giveaway is live."
+  echo "== Done: $URL/giveaway answers."
 else
-  echo "== Installed, but https://$HOST doesn't answer yet. Check in Cloudflare DNS that the"
-  echo "   gremigaming.com record points to this server. If it has an orange cloud, make it grey"
-  echo "   (DNS only), wait a minute, run this script again, then switch it back to orange."
+  echo "== Installed, but $URL/giveaway doesn't answer yet. Send Claude these lines (no keys in them):"
   journalctl -u race-giveaway -u caddy -n 15 --no-pager || true
 fi
 echo
 echo "== Add these login return addresses (once):"
-echo "   Twitch console, your app, OAuth Redirect URLs:  https://$HOST/giveaway/auth/twitch/callback"
-echo "   Discord developer portal, Race Control, OAuth2 > Redirects:  https://$HOST/giveaway/auth/discord/callback"
+echo "   Twitch console, your app, OAuth Redirect URLs:  $URL/giveaway/auth/twitch/callback"
+echo "   Discord developer portal, Race Control, OAuth2 > Redirects:  $URL/giveaway/auth/discord/callback"
 echo
 sudo -u "$USER_NAME" env $(grep -v '^#' "$ENV_FILE" | xargs) /usr/bin/python3 -m giveaway.server dock-url 2>/dev/null \
   | sed 's/^/== /' || true

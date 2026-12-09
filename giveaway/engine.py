@@ -292,12 +292,15 @@ def likes(s, cfg, uid, name, count, t):
     st["tt_likes"] += max(0, int(count))
     if idkey not in st["tt_like_who"]:
         st["tt_like_who"].append(idkey)
+    crossed = False
     while st["tt_likes"] >= like_goal(cfg, st["tt_like_goal"]):
         goal = like_goal(cfg, st["tt_like_goal"])
         st["tt_like_goal"] += 1
         label = f"Like goal {goal // 1000}k" if goal % 1000 == 0 else f"Like goal {goal}"
         for who in st["tt_like_who"]:
             add_points(s, cfg, who, None, cfg["rates"]["tiktok_goal"], label, t)
+        crossed = True
+    if crossed:  # one batch can pass two goals: its likers get both
         st["tt_like_who"] = []
 
 

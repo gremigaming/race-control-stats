@@ -43,6 +43,17 @@ HERE = pathlib.Path(__file__).resolve().parent
 SITE = HERE / "site"
 PORT = int(os.environ.get("GIVEAWAY_PORT", "8110"))
 BASE = os.environ.get("GIVEAWAY_URL", "https://gremigaming.com").rstrip("/")
+# the page may also be served elsewhere (GreMi 9 Dec: on GitHub Pages until gremigaming.com runs);
+# it then sends its login as the X-Giveaway-Token header instead of a cookie
+FRONT = os.environ.get("GIVEAWAY_FRONT", "").rstrip("/")
+
+
+def origin_of(url):
+    parts = urllib.parse.urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}" if parts.netloc else ""
+
+
+ORIGINS = {o for o in (origin_of(BASE), origin_of(FRONT)) if o}
 STATE = os.environ.get("GIVEAWAY_STATE", "/var/lib/race-giveaway/state.json")
 TW_ID = os.environ.get("TWITCH_CLIENT_ID", "")
 TW_SECRET = os.environ.get("TWITCH_CLIENT_SECRET", "")
@@ -187,7 +198,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        for k, v in (headers or {}).items():
+        headers = dict(headers or {})
+        origin = self.headers.get("Origin")
+        if origin in ORIGINS and "Access-Control-Allow-Origin" not in headers:
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Vary"] = "Origin"
+        for k, v in headers.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(raw)
@@ -209,7 +225,7 @@ class Handler(BaseHTTPRequestHandler):
         return {k: v.value for k, v in c.items()}
 
     def token(self):
-        return self.cookies().get(COOKIE, "")
+        return self.headers.get("X-Giveaway-Token") or self.cookies().get(COOKIE, "")
 
     def set_cookie(self, name, value, days=COOKIE_DAYS):
         return (f"{name}={value}; Path=/giveaway; Max-Age={days * 86400}; HttpOnly; Secure; SameSite=Lax")
@@ -223,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def same_site(self):
         origin = self.headers.get("Origin")
-        return origin is None or origin == BASE
+        return origin is None or origin in ORIGINS
 
     # ------------------------------------------------ GET
     def do_GET(self):
@@ -244,11 +260,11 @@ class Handler(BaseHTTPRequestHandler):
                     data = engine.me(store.load(), cfg, self.token())
                 return self.json(data)
             if url.path == "/giveaway/auth/twitch":
-                return self.oauth_start("twitch")
+                return self.oauth_start("twitch", q)
             if url.path == "/giveaway/auth/discord":
-                if not self.token():
-                    return self.redirect("/giveaway#link")
-                return self.oauth_start("discord")
+                if not (self.token() or q.get("t")):
+                    return self.redirect(self.page(q.get("front") == ["1"], "#link"))
+                return self.oauth_start("discord", q)
             if url.path in ("/giveaway/auth/twitch/callback", "/giveaway/auth/discord/callback"):
                 return self.oauth_finish(url.path.split("/")[3], q)
             if url.path == "/giveaway/logout":
@@ -262,8 +278,16 @@ class Handler(BaseHTTPRequestHandler):
             log.exception("GET %s", url.path)
             return self.send(500, "Something went wrong", "text/plain")
 
-    def oauth_start(self, which):
+    def page(self, front, tail, token=None):
+        """Where a login ends: the page on GitHub Pages (with the login token once) or here."""
+        if front and FRONT:
+            return FRONT + "/" + (f"?t={urllib.parse.quote(token)}" if token else "") + tail
+        return "/giveaway" + tail
+
+    def oauth_start(self, which, q):
         nonce = secrets.token_urlsafe(16)
+        front = "1" if q.get("front") == ["1"] else "0"
+        tok = q.get("t", [""])[0][:64]
         back = f"{BASE}/giveaway/auth/{which}/callback"
         if which == "twitch":
             if not TW_ID:
@@ -275,16 +299,18 @@ class Handler(BaseHTTPRequestHandler):
             to = "https://discord.com/oauth2/authorize?" + urllib.parse.urlencode(
                 {"client_id": DC_ID, "redirect_uri": back, "response_type": "code", "scope": "identify",
                  "state": nonce, "prompt": "none"})
-        return self.redirect(to, {"Set-Cookie": f"gwstate={nonce}; Path=/giveaway; Max-Age=600; HttpOnly; Secure; SameSite=Lax"})
+        flow = ".".join([nonce, front, tok])
+        return self.redirect(to, {"Set-Cookie": f"gwstate={flow}; Path=/giveaway; Max-Age=600; HttpOnly; Secure; SameSite=Lax"})
 
     def oauth_finish(self, which, q):
-        nonce = self.cookies().get("gwstate", "")
+        nonce, front, flow_token = (self.cookies().get("gwstate", "").split(".", 2) + ["", "", ""])[:3]
+        front = front == "1"
         if not nonce or not hmac.compare_digest(nonce, q.get("state", [""])[0]) or "code" not in q:
-            return self.redirect("/giveaway?login=failed#link")
+            return self.redirect(self.page(front, "#link" if front else "?login=failed#link"))
         code = q["code"][0]
         back = f"{BASE}/giveaway/auth/{which}/callback"
         cfg = store.cfg()
-        token = self.token()
+        token = flow_token or self.token()
         headers = {}
         if which == "twitch":
             tok = http("https://id.twitch.tv/oauth2/token", {
@@ -307,17 +333,17 @@ class Handler(BaseHTTPRequestHandler):
             with store.edit() as s:
                 acc = engine.session_acc(s, token)
                 if not acc:
-                    return self.redirect("/giveaway#link")
+                    return self.redirect(self.page(front, "#link"))
                 a = s["accounts"][acc]
                 old = a.get("discord") or {}
                 a["discord"] = {"id": user["id"], "name": user.get("global_name") or user["username"],
                                 "roles": roles, "member": member, "ping": bool(old.get("ping")),
                                 "checked": time.time()}
-        return self.redirect("/giveaway?login=ok#tickets", headers)
+        return self.redirect(self.page(front, "#tickets", token) if front else "/giveaway?login=ok#tickets", headers)
 
-    def do_OPTIONS(self):  # the OBS dock is served from another address
-        self.send(204, b"", "text/plain", dict(CORS, **{"Access-Control-Allow-Methods": "POST",
-                                                        "Access-Control-Allow-Headers": "Content-Type, X-Dock-Key",
+    def do_OPTIONS(self):  # the OBS dock and the GitHub Pages copy are served from other addresses
+        self.send(204, b"", "text/plain", dict(CORS, **{"Access-Control-Allow-Methods": "GET, POST",
+                                                        "Access-Control-Allow-Headers": "Content-Type, X-Dock-Key, X-Giveaway-Token",
                                                         "Access-Control-Max-Age": "86400"}))
 
     # ------------------------------------------------ POST
@@ -360,7 +386,11 @@ class Handler(BaseHTTPRequestHandler):
                         token = engine.new_session(s, time.time())
                         headers["Set-Cookie"] = self.set_cookie(COOKIE, token)
                     code = engine.make_code(s, cfg, token, plat, time.time())
-                return self.json({"code": code, "minutes": cfg["login_code_minutes"]}, headers=headers)
+                return self.json({"code": code, "minutes": cfg["login_code_minutes"], "token": token}, headers=headers)
+            if url.path == "/giveaway/api/logout":
+                with store.edit() as s:
+                    s["sessions"].pop(self.token(), None)
+                return self.json({"ok": True}, headers={"Set-Cookie": self.set_cookie(COOKIE, "", 0)})
             if url.path == "/giveaway/api/join":
                 with store.edit() as s:
                     acc = engine.session_acc(s, self.token())

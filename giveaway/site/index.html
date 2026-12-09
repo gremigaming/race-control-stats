@@ -239,6 +239,14 @@ const PN={tw:"Twitch",yt:"YouTube",tt:"TikTok"};
 const REASON={late_follow:"you need to follow from before the bar filled.",yt_not_chatted:"on YouTube you need to have chatted this stream before the bar filled.",yt_not_sub:"you need to be subscribed on YouTube.",too_late:"the check wasn't finished before the draw.",no_tickets:"you need at least 100 points this bar for a ticket."};
 document.querySelectorAll("[data-ico]").forEach(e=>e.innerHTML=SV[e.dataset.ico]);
 const params=new URLSearchParams(location.search);
+// served from another address (GitHub Pages): the backend is named in <meta name="giveaway-api">,
+// and the login is kept here and sent as a header instead of a cookie
+const API=(document.querySelector('meta[name="giveaway-api"]')?.content||"").replace(/\/$/,"");
+const keep={get(){try{return localStorage.getItem("gw_login")||""}catch(e){return ""}},set(v){try{v?localStorage.setItem("gw_login",v):localStorage.removeItem("gw_login")}catch(e){}}};
+let LOGIN=API?keep.get():"";
+if(API&&params.get("t")){LOGIN=params.get("t");keep.set(LOGIN);history.replaceState(null,"",location.pathname+location.hash)}
+function api(path,opts={}){const h=Object.assign({},opts.headers||{});if(LOGIN)h["X-Giveaway-Token"]=LOGIN;return fetch(API+path,Object.assign({},opts,{headers:h}))}
+const authUrl=w=>API+"/giveaway/auth/"+w+(API?"?front=1"+(LOGIN?"&t="+encodeURIComponent(LOGIN):""):"");
 
 // ---------------------------------------------------------------- sample data (preview)
 const DEMO_STATE={now:Date.now()/1000,enabled:false,bar:{n:7,level:3,goal:3000,euro:14,status:"filling",points:2140,full_at:null},pace:412,prev_pace:380,
@@ -261,10 +269,10 @@ const now=()=>Date.now()/1000+offset;
 
 async function load(){
   try{
-    const r=await fetch("/giveaway/state.json",{cache:"no-store"});S=await r.json();
+    const r=await api("/giveaway/state.json",{cache:"no-store"});S=await r.json();
     offset=S.now-Date.now()/1000;
     if(!S.enabled)demo=true;
-    const m=await fetch("/giveaway/me.json",{cache:"no-store"});ME=await m.json();
+    const m=await api("/giveaway/me.json",{cache:"no-store"});ME=await m.json();
   }catch(e){demo=true}
   if(demo){S=structuredClone(DEMO_STATE);S.now=Date.now()/1000;offset=0;
     const st=params.get("demo");if(st==="signup"||st==="draw"){S.bar.status="signup";S.bar.points=S.bar.goal;S.wheel=DEMO_WHEEL;S.signed_up=DEMO_WHEEL.length;S.tickets_in=DEMO_WHEEL.reduce((a,w)=>a+w.tickets,0)}
@@ -320,29 +328,30 @@ function renderMine(){
 function renderLink(){
   const has=p=>(ME.ids||[]).find(i=>i.p===p);
   const row=(p,how,btn)=>{const h=has(p);return `<div>${lg(p)}<span class="grow"><b>${PN[p]}</b><br><span class="small">${h?"Logged in as "+esc(h.name):how}</span></span>${h?'<span class="ok">✓ Connected</span>':btn}</div>`};
-  $("acc").innerHTML=row("tw","Log in with your Twitch account. Works any time.",`<a class="btn tw" href="/giveaway/auth/twitch">Log in with Twitch</a>`)
+  $("acc").innerHTML=row("tw","Log in with your Twitch account. Works any time.",`<a class="btn tw" href="${authUrl("twitch")}">Log in with Twitch</a>`)
    +row("yt","Log in with a code in YouTube chat, during a stream.",`<button class="yt" data-code="yt">Log in with YouTube</button>`)
    +row("tt","Log in with a code in TikTok chat, during a stream.",`<button class="tt" data-code="tt">Log in with TikTok</button>`);
   $("acc").querySelectorAll("[data-code]").forEach(b=>b.addEventListener("click",()=>getCode(b.dataset.code)));
-  $("dcBtn").innerHTML=ME.discord?`<span class="ok">✓ ${esc(ME.discord.name)}</span>`:ME.logged_in?`<a class="btn dc" href="/giveaway/auth/discord">Connect Discord</a>`:`<span class="small">Log in first</span>`;
+  $("dcBtn").innerHTML=ME.discord?`<span class="ok">✓ ${esc(ME.discord.name)}</span>`:ME.logged_in?`<a class="btn dc" href="${authUrl("discord")}">Connect Discord</a>`:`<span class="small">Log in first</span>`;
   $("pingRow").hidden=!ME.discord;if(ME.discord)$("ping").checked=ME.discord.ping;
-  const n=$("navMe");n.innerHTML=ME.logged_in?`${esc(ME.ids[0]?.name||"")} · <a href="/giveaway/logout">Log out</a>`:`<a href="#link">Log in</a>`;
+  const n=$("navMe");n.innerHTML=ME.logged_in?`${esc(ME.ids[0]?.name||"")} · <a href="#" id="logout">Log out</a>`:`<a href="#link">Log in</a>`;
   if(demo)n.innerHTML=`${esc(ME.ids?.[0]?.name||"")} <span class="small">(sample)</span>`;
+  $("logout")?.addEventListener("click",async e=>{e.preventDefault();try{await api("/giveaway/api/logout",{method:"POST"})}catch(x){}LOGIN="";keep.set("");ME={logged_in:false};render()});
 }
 async function getCode(p){
   if(demo){$("codeBox").innerHTML=`<span class="code">!login 4821</span><p class="small">Sample code (preview).</p>`;$("codeCard").scrollIntoView({behavior:"smooth"});return}
-  const r=await fetch("/giveaway/api/code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform:p})});
-  const d=await r.json();if(!d.code)return;
+  const r=await api("/giveaway/api/code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform:p})});
+  const d=await r.json();if(!d.code)return;if(d.token&&API){LOGIN=d.token;keep.set(LOGIN)}
   $("codeTitle").textContent=`Logging in with ${PN[p]}`;
   $("codeBox").innerHTML=`<p>Type this in GreMi's ${PN[p]} live chat:</p><span class="code">!login ${d.code}</span><p class="small" id="codeWait">Waiting for it in chat… (${d.minutes} minutes)</p>`;
   $("codeCard").scrollIntoView({behavior:"smooth",block:"start"});
   const until=Date.now()+d.minutes*60000,count=(ME.ids||[]).length;clearInterval(codeWait);
-  codeWait=setInterval(async()=>{const m=await (await fetch("/giveaway/me.json",{cache:"no-store"})).json();
+  codeWait=setInterval(async()=>{const m=await (await api("/giveaway/me.json",{cache:"no-store"})).json();
     if(m.logged_in&&m.ids.length>count){clearInterval(codeWait);ME=m;render();$("codeBox").innerHTML=`<p class="msg good">✓ Logged in as ${esc(m.ids[m.ids.length-1].name)} on ${PN[p]}.</p>`}
     else if(Date.now()>until){clearInterval(codeWait);$("codeWait").textContent="The code expired. Make a new one."}},3000);
 }
 $("ping").addEventListener("change",async e=>{if(demo)return;const on=e.target.checked;
-  const r=await fetch("/giveaway/api/ping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({on})});const d=await r.json();
+  const r=await api("/giveaway/api/ping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({on})});const d=await r.json();
   $("pingMsg").className="msg "+(d.error?"bad":"good");
   $("pingMsg").textContent=d.error==="not_member"?"Join the GreMi_Gaming Discord first, then try again.":d.error?"That didn't work, try again later.":on?"You'll get a ping when the bar is full.":"Ping turned off."});
 
@@ -417,7 +426,7 @@ function renderDraw(){
 async function join(){
   if(demo){ME.signup={status:"in",tickets:ME.tickets};S.wheel=[...S.wheel.filter(w=>w.name!=="apexlilly"),{name:"apexlilly",tickets:ME.tickets}];return render()}
   $("joinB").disabled=true;
-  const r=await fetch("/giveaway/api/join",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});const d=await r.json();
+  const r=await api("/giveaway/api/join",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});const d=await r.json();
   if(d.me)ME=d.me;render();
 }
 
@@ -429,8 +438,8 @@ function route(){const h=location.hash.slice(1);const v=V.includes(h)?h:(S&&S.ba
 function render(){if(!S)return;renderBar();renderMine();renderLink();renderPoints();renderDraw();route()}
 addEventListener("hashchange",route);
 load();
-setInterval(async()=>{if(demo)return renderDraw();try{const s=await (await fetch("/giveaway/state.json",{cache:"no-store"})).json();S=s;offset=S.now-Date.now()/1000;
-  if(S.bar.status!=="filling"||Math.random()<.2)ME=await (await fetch("/giveaway/me.json",{cache:"no-store"})).json();
+setInterval(async()=>{if(demo)return renderDraw();try{const s=await (await api("/giveaway/state.json",{cache:"no-store"})).json();S=s;offset=S.now-Date.now()/1000;
+  if(S.bar.status!=="filling"||Math.random()<.2)ME=await (await api("/giveaway/me.json",{cache:"no-store"})).json();
   renderBar();renderMine();renderPoints();renderDraw()}catch(e){}},3000);
 setInterval(()=>{if(S&&S.draw&&S.draw.status==="claim")renderDraw()},500);
 if(params.get("login")==="failed"){$("preview").hidden=false;$("preview").textContent="That login didn't work. Please try again."}
