@@ -1852,6 +1852,14 @@ class Handler(BaseHTTPRequestHandler):
                 body = lobby_queue.public(lobby_queue.read_state(), lobby_queue.load_config(), time.time())
                 return self.send(200, json.dumps(body), {"Content-Type": "application/json",
                                                          "Access-Control-Allow-Origin": "*"})
+            if url.path == "/dock-key":  # GreMi's OBS dock with the giveaway panel (owner only, remembered for a year)
+                user = self.user()
+                mark = sign(b"dock-owner")
+                if not ((user and is_owner(int(user["id"]))) or hmac.compare_digest(self.cookie("dock_owner") or "", mark)):
+                    return self.redirect("/login?next=/dock-key")
+                from giveaway import server as giveaway_server
+                return self.redirect("/dock?gkey=" + urllib.parse.quote(giveaway_server.DOCK_KEY),
+                                     [f"dock_owner={mark}; Max-Age={400 * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"])
             if url.path == "/setup-login":  # the Setup manager on the site
                 return self.login(setup_back=q.get("back", [""])[0])
             if url.path == "/login":
@@ -2078,7 +2086,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "scope": "identify", "state": state})
         nxt = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("next", [""])[0]
         cookies = [f"staff_state={state}; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Lax"]
-        if nxt.startswith(("/protest", "/setup-action", "/steward")):  # a protest, GreMi's setup buttons, steward grading
+        if nxt.startswith(("/protest", "/setup-action", "/steward", "/dock-key")):  # a protest, GreMi's setup buttons, steward grading
             cookies.append(f"staff_next={urllib.parse.quote(nxt, safe='')}; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Lax")
         if setup_back:  # GreMi opening the Setup manager: back to the site afterwards
             if not setup_back.startswith(SITE):
@@ -2104,7 +2112,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = is_owner(uid)
             return self.redirect(back + ("#setup-key=" + urllib.parse.quote(setup_key()) if ok else "#setup-denied"), clear)
         nxt = urllib.parse.unquote(self.cookie("staff_next") or "")
-        nxt = nxt if nxt.startswith(("/protest", "/setup-action", "/steward")) else ""
+        nxt = nxt if nxt.startswith(("/protest", "/setup-action", "/steward", "/dock-key")) else ""
         name = me.get("global_name") or me.get("username") or "Driver"
         age = f"Max-Age={SESSION_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"
         member = f"member={make_session(uid, name, 'member')}; {age}"
