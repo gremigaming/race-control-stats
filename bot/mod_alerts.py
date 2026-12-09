@@ -1,7 +1,7 @@
 """Alerts for the mods in MOD-ALERTS (GreMi 2026-10-14).
 
 Race Control posts there when:
-- a driver crosses a safety rating kick line (20+ lost in a race, 40+ in a stream);
+- a driver crosses a safety rating kick line (kick points: 25+ in a race, 40+ in a stream, SR settings);
 - a driver is banned (SR below 0; from SR v2.2 on: SR 0);
 - a driver protests a penalty, or a hidden car was merged into a named driver;
 - a new session arrives (the uploader sends every save right after it ends) with
@@ -115,13 +115,32 @@ def session_label(file):
     return f"{kind} {rest.replace('_', ' ')}, {m.group(5)}:{m.group(6)}"
 
 
-def safety_alerts(safety):
-    """(key, text) for kick lines crossed and banned drivers."""
+KICK_DAYS = 2   # kick-line alerts only for races / streams of the last 2 days (a rule change re-scores old races)
+KICK_DATE = re.compile(r"(\d{2} [A-Z][a-z]{2} \d{4})")
+
+
+def safety_alerts(safety, now=None):
+    """(key, text) for kick lines crossed and banned drivers.
+
+    Kick flags (race-stats safety_rating.py, 9 Dec 2026): "<Track> 04 Dec 2026 20:17: lost 26.0 kick points in one
+    race (kick line 25)" / "Stream of 04 Dec 2026: lost ...". One alert per race or stream (the key leaves out the
+    points, so a later re-score doesn't alert again), and only when it's recent; flags without a date are old."""
+    import datetime
+    today = (now or datetime.datetime.now()).date()
     out = []
     for d in safety.get("drivers", []):
         for f in d.get("flags", []):
             if "kick line" in f:
-                out.append((f"flag|{d['name']}|{f}", f"🛑 **{d['name']}** should be kicked: {f}."))
+                m = KICK_DATE.search(f.split(": lost", 1)[0])
+                if not m:
+                    continue
+                try:
+                    day = datetime.datetime.strptime(m.group(1), "%d %b %Y").date()
+                except ValueError:
+                    continue
+                if (today - day).days > KICK_DAYS:
+                    continue
+                out.append((f"kick|{d['name']}|{f.split(': lost', 1)[0]}", f"🛑 **{d['name']}** should be kicked: {f}."))
         if d.get("banned"):
             out.append((f"ban|{norm(d['name'])}", f"🚫 **{d['name']}** is now below 0 SR ({d.get('sr')}) and is banned."))
     return out

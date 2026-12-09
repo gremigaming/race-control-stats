@@ -90,8 +90,8 @@ GROUPS = [
          "once; its repeat-habit extras in counted races are given back too"),
     ]),
     ("Staff alerts", "A driver gets flagged for the mods when they lose this much.", [
-        ("kick_race", 30.0, 1, 1000, "num", "Kick line, one race", ""),
-        ("kick_stream", 60.0, 1, 1000, "num", "Kick line, one stream", ""),
+        ("kick_race", 30.0, 1, 1000, "num", "Kick line, one race", "kick points = penalty x dirty streak x repeat habit (no SR tier)"),
+        ("kick_stream", 60.0, 1, 1000, "num", "Kick line, one stream", "kick points = penalty x dirty streak x repeat habit (no SR tier)"),
     ]),
 ]
 FIELDS = [f for _, _, fs in GROUPS for f in fs]
