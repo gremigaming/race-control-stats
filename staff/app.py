@@ -1725,6 +1725,28 @@ def explain(ex):
     return f"{type(ex).__name__}: {ex}"
 
 
+GIVEAWAY_PORT = 8110
+GIVEAWAY_PASS = ("Content-Type", "Cookie", "Origin", "Authorization", "X-Dock-Key", "X-Giveaway-Token",
+                 "Access-Control-Request-Method", "Access-Control-Request-Headers")
+
+
+def start_giveaway():
+    """Giveaway v2 (GreMi 9 Dec 2026): its backend runs inside this page's process, so the
+    page on GitHub Pages (gremigaming.github.io/race-stats/giveaway) works without its own
+    server. /giveaway/... is passed through to it; /giveaway and /giveaway.json stay the old
+    weekly giveaway's OBS counter. Discord login comes back on this page's own /callback."""
+    os.environ.setdefault("GIVEAWAY_URL", BASE_URL)
+    os.environ.setdefault("GIVEAWAY_STATE", "/var/lib/race-control/giveaway2.json")
+    os.environ.setdefault("GIVEAWAY_FRONT", "https://gremigaming.github.io/race-stats/giveaway")
+    os.environ.setdefault("GIVEAWAY_DISCORD_CALLBACK", BASE_URL + "/callback")
+    os.environ.setdefault("GIVEAWAY_PORT", str(GIVEAWAY_PORT))
+    try:
+        from giveaway import server as giveaway_server
+        giveaway_server.start()
+    except Exception as e:
+        print(f"staff page: giveaway backend didn't start ({e})", flush=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "GreMiStaff/1"
 
@@ -1758,9 +1780,46 @@ class Handler(BaseHTTPRequestHandler):
     def redirect(self, to, cookies=None):
         self.send(303, "", {"Location": to, **({"Set-Cookie": cookies} if cookies else {})})
 
+    def giveaway_pass(self, method):
+        """Hand a /giveaway/... request to the giveaway backend in this process, and its answer back."""
+        import http.client
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(min(n, 256 * 1024)) if n else None
+        headers = {k: self.headers[k] for k in GIVEAWAY_PASS if self.headers.get(k)}
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", GIVEAWAY_PORT, timeout=30)
+            conn.request(method, self.path, body=body, headers=headers)
+            res = conn.getresponse()
+            raw = res.read()
+        except OSError:
+            return self.send(503, "The giveaway is starting, try again in a minute.", {"Content-Type": "text/plain"})
+        self.send_response(res.status)
+        for k, v in res.getheaders():
+            if k.lower() not in ("server", "date", "connection", "transfer-encoding", "content-length"):
+                self.send_header(k, v)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def is_giveaway_login(self, q):
+        """A Discord login started by the giveaway page comes back here (the one registered redirect)."""
+        flow = self.cookie("gwstate") or ""
+        state = q.get("state", [""])[0]
+        return bool(state) and flow.split(".", 1)[0] == state
+
+    def do_OPTIONS(self):
+        if self.path.startswith("/giveaway/"):
+            return self.giveaway_pass("OPTIONS")
+        self.send(404, "")
+
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(url.query)
+        if url.path.startswith("/giveaway/"):
+            return self.giveaway_pass("GET")
+        if url.path == "/callback" and self.is_giveaway_login(q):
+            self.path = "/giveaway/auth/discord/callback?" + url.query
+            return self.giveaway_pass("GET")
         try:
             if url.path in ("/giveaway", "/giveaway.json"):
                 import importlib
@@ -1917,6 +1976,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
+        if url.path.startswith("/giveaway/"):
+            return self.giveaway_pass("POST")
         if url.path == "/api/protest-clip":
             return self.api_clip(urllib.parse.parse_qs(url.query))
         if url.path == "/steward/answer":
@@ -2059,6 +2120,8 @@ def reload_on_change():
              pathlib.Path(__file__).with_name("calls.py"), pathlib.Path(__file__).with_name("races.py"),
              pathlib.Path(__file__).with_name("learned.py"), pathlib.Path(__file__).with_name("steward.py"),
              pathlib.Path(__file__).with_name("steward_page.html")]
+    giveaway_dir = pathlib.Path(__file__).resolve().parents[1] / "giveaway"
+    files += [giveaway_dir / "engine.py", giveaway_dir / "server.py"] + sorted((giveaway_dir / "site").glob("*.html"))
     stamp = lambda: [f.stat().st_mtime if f.exists() else 0 for f in files]  # noqa: E731
     seen = stamp()
     while True:
@@ -2074,6 +2137,7 @@ def reload_on_change():
 def main():
     clear_protests_once()
     threading.Thread(target=reload_on_change, daemon=True).start()
+    start_giveaway()
     threading.Thread(target=sync_decisions, daemon=True).start()   # grades made before this existed
     threading.Thread(target=backfill_loop, daemon=True).start()
     missing = [k for k in ("DISCORD_CLIENT_SECRET", "STAFF_GITHUB_TOKEN", "STAFF_SECRET") if not os.environ.get(k)]

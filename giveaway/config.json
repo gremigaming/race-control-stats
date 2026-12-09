@@ -1,7 +1,7 @@
 {
   "_about": "Giveaway v2 (GreMi 7-8 Dec 2026, giveaway-wheel/DECISIONS.md). Read live by giveaway/engine.py on the Hetzner server. enabled=false: the site shows sample data, the bot keeps the old weekly giveaway and sends nothing to the site. enabled=true switches both on (the bot server reads this file too).",
   "enabled": false,
-  "site": "https://live.gremigaming.com",
+  "site": "https://104-154-182-45.sslip.io",
   "levels": {"first_points": 2000, "step_points": 500, "first_euro": 10, "step_euro": 2, "max_level": 11},
   "points_per_ticket": 100,
   "rates": {

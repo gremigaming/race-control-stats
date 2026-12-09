@@ -328,7 +328,7 @@ function renderMine(){
 function renderLink(){
   const has=p=>(ME.ids||[]).find(i=>i.p===p);
   const row=(p,how,btn)=>{const h=has(p);return `<div>${lg(p)}<span class="grow"><b>${PN[p]}</b><br><span class="small">${h?"Logged in as "+esc(h.name):how}</span></span>${h?'<span class="ok">✓ Connected</span>':btn}</div>`};
-  $("acc").innerHTML=row("tw","Log in with your Twitch account. Works any time.",`<a class="btn tw" href="${authUrl("twitch")}">Log in with Twitch</a>`)
+  $("acc").innerHTML=row("tw",S.twitch_oauth===false?"Log in with a code in Twitch chat, during a stream.":"Log in with your Twitch account. Works any time.",(S.twitch_oauth===false?`<button class="tw" data-code="tw">Log in with Twitch</button>`:`<a class="btn tw" href="${authUrl("twitch")}">Log in with Twitch</a>`))
    +row("yt","Log in with a code in YouTube chat, during a stream.",`<button class="yt" data-code="yt">Log in with YouTube</button>`)
    +row("tt","Log in with a code in TikTok chat, during a stream.",`<button class="tt" data-code="tt">Log in with TikTok</button>`);
   $("acc").querySelectorAll("[data-code]").forEach(b=>b.addEventListener("click",()=>getCode(b.dataset.code)));

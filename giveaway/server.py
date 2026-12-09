@@ -46,6 +46,8 @@ BASE = os.environ.get("GIVEAWAY_URL", "https://gremigaming.com").rstrip("/")
 # the page may also be served elsewhere (GreMi 9 Dec: on GitHub Pages until gremigaming.com runs);
 # it then sends its login as the X-Giveaway-Token header instead of a cookie
 FRONT = os.environ.get("GIVEAWAY_FRONT", "").rstrip("/")
+# the Discord login's return address: our own, or the staff page's registered /callback (it passes it on)
+DC_CALLBACK = os.environ.get("GIVEAWAY_DISCORD_CALLBACK", "")
 
 
 def origin_of(url):
@@ -254,6 +256,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/giveaway/state.json":
                 with store.lock:
                     data = engine.public(store.load(), cfg, time.time())
+                data["twitch_oauth"] = bool(TW_ID)  # without a Twitch app, Twitch logs in with a chat code too
                 return self.json(data, headers={"Access-Control-Allow-Origin": "*"})
             if url.path == "/giveaway/me.json":
                 with store.lock:
@@ -266,7 +269,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.redirect(self.page(q.get("front") == ["1"], "#link"))
                 return self.oauth_start("discord", q)
             if url.path in ("/giveaway/auth/twitch/callback", "/giveaway/auth/discord/callback"):
-                return self.oauth_finish(url.path.split("/")[3], q)
+                try:
+                    return self.oauth_finish(url.path.split("/")[3], q)
+                except Exception as e:  # login refused or Twitch/Discord down: back to the page, not a 500
+                    print(f"giveaway: login failed ({type(e).__name__})", flush=True)
+                    front = self.cookies().get("gwstate", "").split(".")[1:2] == ["1"]
+                    return self.redirect(self.page(front, "#link" if front else "?login=failed#link"))
             if url.path == "/giveaway/logout":
                 with store.edit() as s:
                     s["sessions"].pop(self.token(), None)
@@ -288,7 +296,7 @@ class Handler(BaseHTTPRequestHandler):
         nonce = secrets.token_urlsafe(16)
         front = "1" if q.get("front") == ["1"] else "0"
         tok = q.get("t", [""])[0][:64]
-        back = f"{BASE}/giveaway/auth/{which}/callback"
+        back = DC_CALLBACK if which == "discord" and DC_CALLBACK else f"{BASE}/giveaway/auth/{which}/callback"
         if which == "twitch":
             if not TW_ID:
                 return self.send(503, "Twitch login isn't set up yet", "text/plain")
@@ -300,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
                 {"client_id": DC_ID, "redirect_uri": back, "response_type": "code", "scope": "identify",
                  "state": nonce, "prompt": "none"})
         flow = ".".join([nonce, front, tok])
-        return self.redirect(to, {"Set-Cookie": f"gwstate={flow}; Path=/giveaway; Max-Age=600; HttpOnly; Secure; SameSite=Lax"})
+        return self.redirect(to, {"Set-Cookie": f"gwstate={flow}; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax"})
 
     def oauth_finish(self, which, q):
         nonce, front, flow_token = (self.cookies().get("gwstate", "").split(".", 2) + ["", "", ""])[:3]
@@ -308,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
         if not nonce or not hmac.compare_digest(nonce, q.get("state", [""])[0]) or "code" not in q:
             return self.redirect(self.page(front, "#link" if front else "?login=failed#link"))
         code = q["code"][0]
-        back = f"{BASE}/giveaway/auth/{which}/callback"
+        back = DC_CALLBACK if which == "discord" and DC_CALLBACK else f"{BASE}/giveaway/auth/{which}/callback"
         cfg = store.cfg()
         token = flow_token or self.token()
         headers = {}
@@ -377,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "origin"}, 403)
             if url.path == "/giveaway/api/code":
                 plat = data.get("platform")
-                if plat not in ("yt", "tt"):
+                if plat not in ("tw", "yt", "tt"):
                     return self.json({"error": "platform"}, 400)
                 headers = {}
                 with store.edit() as s:
@@ -436,6 +444,15 @@ class Handler(BaseHTTPRequestHandler):
             disc["checked"] = time.time()
         except Exception as e:
             log.warning("roles: %s", e)
+
+
+def start():
+    """Run in the background of another process (the staff page on the bot server)."""
+    threading.Thread(target=loop, daemon=True).start()
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log.info("giveaway backend on :%s for %s", PORT, BASE)
+    return srv
 
 
 def main():
