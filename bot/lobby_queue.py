@@ -134,7 +134,17 @@ def public(state, config, now):
                         for e in recent(config, state.get("entries", []), now)],
             "commands": config["commands"], "interest": config.get("interest", {}),
             "tiktok_action": config.get("tiktok_action", ""), "now": now,
-            "sent": _sent(now)}
+            "sent": _sent(now),
+            "tiktok_say_action": config.get("tiktok_say_action", ""), "tiktok_say": _tiktok_say(now)}
+
+
+def _tiktok_say(now):
+    """Race Control lines the dock posts on TikTok through Streamer.bot (kick warnings)."""
+    try:
+        from bot import kick_warnings
+        return kick_warnings.tiktok_lines(now)
+    except Exception:
+        return []
 
 
 def _sent(now):

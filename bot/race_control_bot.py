@@ -30,7 +30,7 @@ import discord
 from bot.brain import Brain, HandOff
 from bot.members import GUILD_ID, Members
 from bot.profiles import write_profiles
-from bot import (award_roles, checkin, giveaway, leaves, league_promos, mod_alerts, prestream, steward_grading,
+from bot import (award_roles, checkin, giveaway, kick_warnings, leaves, league_promos, mod_alerts, prestream, steward_grading,
                  scheduled_posts, socials_live, twitch_chat, welcome, wordle, youtube_chat)
 
 from bot.replies import (CHANGE_REQUESTS_ID, FIRE_HEADERS, FIRE_URL, Cooldown, approval_body,
@@ -108,6 +108,7 @@ async def on_ready():
         asyncio.create_task(twitch_chat.run(os.environ["DISCORD_BOT_TOKEN"]))
         asyncio.create_task(youtube_chat.run(os.environ["DISCORD_BOT_TOKEN"]))
         asyncio.create_task(mod_alerts.run(bot))
+        asyncio.create_task(kick_warnings.run())
         asyncio.create_task(steward_grading.run(bot))
         asyncio.create_task(socials_live.run(bot, GUILD_ID))
         asyncio.create_task(welcomer.run())
