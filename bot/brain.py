@@ -20,9 +20,9 @@ from bot.replies import (TZ, ASKS_CHANGE, ASKS_DRIVER, ASKS_STREAM_RACES, ASKS_T
                          briefing_for, claims_done, fit_context, plain, promises_check, schedule_lines,
                          split_marker, unknown_times)
 
-# Small model on purpose: quick chat answers are cheap and fast. Set QUICK_MODEL on the
-# server to try another one (model_options has settings for claude-sonnet-5-5 ready).
-MODEL = os.environ.get("QUICK_MODEL", "claude-haiku-4-5")
+# GreMi 2026-12-09: Sonnet 5.5 (Haiku 4.5 lost the thread and made things up), thinking
+# off and low effort so it stays fast. Set QUICK_MODEL on the server to try another one.
+MODEL = os.environ.get("QUICK_MODEL", "claude-sonnet-5-5")
 FALLBACK_MODEL = "claude-haiku-4-5"
 RAW = "https://raw.githubusercontent.com/gremigaming/race-control-stats/main/bot/"
 BRIEFING_URL = RAW + "briefing.md"
