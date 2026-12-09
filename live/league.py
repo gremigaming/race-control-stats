@@ -33,6 +33,16 @@ _race_in = threading.Event()
 # How fast each race save reached the website (GreMi 2026-11-25: within 2 minutes of the save):
 # name -> arrival time until a publish includes it, then a row in /status league_recent
 _arrived = {}
+# The live AI steward finished a race (live/steward.py, GreMi 2026-12-09: incidents on the site sooner).
+# A build that is running picks the calls up at its next checkpoint; with no build running a quick
+# steward publish (calls -> ratings -> publish) goes out first and the full build follows.
+_judged_in = threading.Event()
+_building = threading.Event()
+# The output folder holds a whole published build (a quick steward publish may reuse it).
+_complete = threading.Event()
+# race uid -> when the steward finished it, until a publish carries its calls; then a row in /status steward_recent
+_judged_at = {}
+_steward_recent = []
 _recent = []
 
 
@@ -40,8 +50,17 @@ class Preempted(Exception):
     """A slow analysis step was stopped because a new race save is waiting to be published."""
 
 
+def steward_judged(uid=None):
+    """Called by live/steward.py once a race passed the fail-safe: its incidents should go out now."""
+    if uid:
+        _judged_at[uid] = time.time()
+    _judged_in.set()
+    if not _building.is_set():   # a running build adds the calls at its next checkpoint
+        notify()
+
+
 def notify():
-    if _loop is not None:
+    if _loop is not None and not _loop.is_closed():
         _loop.call_soon_threadsafe(_changed.set)
     else:
         _changed.set()
@@ -215,22 +234,18 @@ def _run(cmd, cwd, env, label, timeout=1800, abortable=False):
         raise RuntimeError(f"{label} exited with status {proc.returncode}: {tail[-400:]}")
 
 
-def rebuild(data_dir, status, note):
-    """Build provisional results, publish them, then enrich and atomically republish."""
-    started = time.time()
-    # No git pull here: the server pulls race-stats every few minutes in the background (server.warm),
-    # so a new race never waits on GitHub. The new save itself comes in through the overlay folder.
-    checkout = final.checkout(data_dir, pull=False)
-    source_revision = _head(checkout)
+def _paths(data_dir, checkout=None):
+    checkout = checkout or final.checkout(data_dir, pull=False)
     source = os.path.join(checkout, "races")
     overlay = os.path.join(data_dir, "league", "incoming", "races")
     output = os.path.join(data_dir, "league", "build", "public", "league")
     cache = os.path.join(data_dir, "league", "cache")
     telemetry = os.path.join(data_dir, "telemetry-cache")
-    os.makedirs(cache, exist_ok=True)
-    os.makedirs(os.path.join(telemetry, "classification"), exist_ok=True)
-    os.makedirs(overlay, exist_ok=True)
+    return checkout, source, overlay, output, cache, telemetry
 
+
+def _env(data_dir, checkout=None):
+    checkout, source, overlay, output, cache, telemetry = _paths(data_dir, checkout)
     env = os.environ.copy()
     env.update({
         "LEAGUE_RACES_DIR": source,
@@ -249,6 +264,105 @@ def rebuild(data_dir, status, note):
         # hours. Stop starting new race days after 15 min; the next build picks up the rest.
         "REPLAY_BUDGET_S": "900",
     })
+    return env
+
+
+def _ratings(checkout, telemetry, env, note):
+    """Live steward calls -> Performance Rating -> SR -> prizes: everything the incidents page, the SR pages
+    and the kick warnings read. Run by every build and again by a quick steward publish."""
+    py = sys.executable
+    _judged_in.clear()     # calls judged from here on need another pass
+    taken = dict(_judged_at)
+    # Live AI steward (GreMi 30 Nov 2026): new races show their incidents only once judged ("being judged" until then)
+    if os.path.exists(os.path.join(checkout, "scripts", "ai_steward", "live_calls.py")):
+        try:
+            _run([py, os.path.join(checkout, "scripts", "ai_steward", "live_calls.py"), telemetry],
+                 checkout, env, "live steward calls", timeout=300, abortable=True)
+        except Preempted:
+            raise
+        except Exception as ex:
+            print("live steward calls not applied:", ex, flush=True)
+    # Performance Rating (GreMi, 25 Nov 2026), the same step as the site build. Before the SR: the repeat-habit
+    # multiplier (race-stats scripts/sr_habit.py) works out the driving tips, and some of them use it. A failure here only
+    # leaves the previous performance.json out of this generation; it must not stop live publishing.
+    if os.path.exists(os.path.join(checkout, "scripts", "performance_rating.py")):
+        try:
+            _run([py, os.path.join(checkout, "scripts", "performance_rating.py"), telemetry], checkout, env,
+                 "performance rating", timeout=1800, abortable=True)
+        except Preempted:
+            raise
+        except Exception as ex:
+            print("performance rating not built:", ex, flush=True)
+    try:
+        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, env, "safety rating",
+             abortable=True)
+    except RuntimeError as ex:   # a new SR rule set that crashes here must not stop live publishing
+        if env["SR_RULES"] == "v2.2":
+            raise
+        note(f"SR {env['SR_RULES']} failed, published with v2.2 instead: {ex}")
+        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, dict(env, SR_RULES="v2.2"),
+             "safety rating v2.2", abortable=True)
+    # Monthly clean driving prizes (GreMi, 30 Nov 2026), the same step as the site build: standings,
+    # lottery tickets and drawn results (race-stats races/prizes.json). A failure only leaves it out.
+    if os.path.exists(os.path.join(checkout, "scripts", "prizes.py")):
+        try:
+            _run([py, os.path.join(checkout, "scripts", "prizes.py")], checkout, env, "prizes", timeout=300,
+                 abortable=True)
+        except Preempted:
+            raise
+        except Exception as ex:
+            print("prizes not built:", ex, flush=True)
+    return taken
+
+
+def _book_steward(taken, status):
+    """How long each judged race took from the steward's last call to its incidents being on the website."""
+    now = time.time()
+    for uid, at in taken.items():
+        if _judged_at.get(uid) == at:
+            del _judged_at[uid]
+        _steward_recent.append({"uid": uid, "judged": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(at)),
+                                "visible_in_s": round(now - at, 1)})
+        print(f"live league: steward calls of {uid} on the website {now - at:.1f}s after judging", flush=True)
+    del _steward_recent[:-20]
+    status["steward_recent"] = list(_steward_recent)
+
+
+def quick_steward(data_dir, status, note):
+    """A race was just judged and no build is running: put its calls, the SR and the prizes on the site
+    straight from the last whole build (about the time of the ratings steps, not a full rebuild)."""
+    started = time.time()
+    checkout, _, _, output, _, telemetry = _paths(data_dir)
+    env = _env(data_dir, checkout)
+    taken = _ratings(checkout, telemetry, env, note)
+    if _race_in.is_set():
+        raise Preempted("quick steward publish stopped for a new race save")
+    result = publish.publish_league(output, pending=True)
+    _book_steward(taken, status)
+    status.update({"league_generation": result["generation"], "league_last_publish": time.time(),
+                   "league_steward_publish_s": round(time.time() - started, 1)})
+    print(f"live league: steward calls published in {time.time() - started:.1f}s", flush=True)
+    return result
+
+
+def rebuild(data_dir, status, note):
+    """Build provisional results, publish them, then enrich and atomically republish."""
+    started = time.time()
+    _complete.clear()     # the output folder is rewritten from here on
+    # No git pull here: the server pulls race-stats every few minutes in the background (server.warm),
+    # so a new race never waits on GitHub. The new save itself comes in through the overlay folder.
+    checkout = final.checkout(data_dir, pull=False)
+    source_revision = _head(checkout)
+    source = os.path.join(checkout, "races")
+    overlay = os.path.join(data_dir, "league", "incoming", "races")
+    output = os.path.join(data_dir, "league", "build", "public", "league")
+    cache = os.path.join(data_dir, "league", "cache")
+    telemetry = os.path.join(data_dir, "telemetry-cache")
+    os.makedirs(cache, exist_ok=True)
+    os.makedirs(os.path.join(telemetry, "classification"), exist_ok=True)
+    os.makedirs(overlay, exist_ok=True)
+
+    env = _env(data_dir, checkout)
     py = sys.executable
 
     # Get result JSON onto R2 first; network OCR and historical telemetry work
@@ -297,50 +411,32 @@ def rebuild(data_dir, status, note):
         raise
     except Exception as ex:
         print("frozen calls not applied:", ex, flush=True)
-    # Live AI steward (GreMi 30 Nov 2026): new races show their incidents only once judged ("being judged" until then)
-    if os.path.exists(os.path.join(checkout, "scripts", "ai_steward", "live_calls.py")):
-        try:
-            _run([py, os.path.join(checkout, "scripts", "ai_steward", "live_calls.py"), telemetry],
-                 checkout, env, "live steward calls", timeout=300, abortable=True)
-        except Preempted:
-            raise
-        except Exception as ex:
-            print("live steward calls not applied:", ex, flush=True)
-    # Performance Rating (GreMi, 25 Nov 2026), the same step as the site build. Before the SR: the repeat-habit
-    # multiplier (race-stats scripts/sr_habit.py) works out the driving tips, and some of them use it. A failure here only
-    # leaves the previous performance.json out of this generation; it must not stop live publishing.
-    if os.path.exists(os.path.join(checkout, "scripts", "performance_rating.py")):
-        try:
-            _run([py, os.path.join(checkout, "scripts", "performance_rating.py"), telemetry], checkout, env,
-                 "performance rating", timeout=1800, abortable=True)
-        except Preempted:
-            raise
-        except Exception as ex:
-            print("performance rating not built:", ex, flush=True)
-    try:
-        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, env, "safety rating",
-             abortable=True)
-    except RuntimeError as ex:   # a new SR rule set that crashes here must not stop live publishing
-        if env["SR_RULES"] == "v2.2":
-            raise
-        note(f"SR {env['SR_RULES']} failed, published with v2.2 instead: {ex}")
-        _run([py, os.path.join(checkout, "scripts", "safety_rating.py")], checkout, dict(env, SR_RULES="v2.2"),
-             "safety rating v2.2", abortable=True)
-    # Monthly clean driving prizes (GreMi, 30 Nov 2026), the same step as the site build: standings,
-    # lottery tickets and drawn results (race-stats races/prizes.json). A failure only leaves it out.
-    if os.path.exists(os.path.join(checkout, "scripts", "prizes.py")):
-        try:
-            _run([py, os.path.join(checkout, "scripts", "prizes.py")], checkout, env, "prizes", timeout=300,
-                 abortable=True)
-        except Preempted:
-            raise
-        except Exception as ex:
-            print("prizes not built:", ex, flush=True)
+    taken = _ratings(checkout, telemetry, env, note)
+    go_on()
+    # Incidents, SR and prizes go out now (GreMi 2026-12-09): awards and incident replays come after.
+    first = publish.publish_league(output, pending=True)
+    _book_steward(taken, status)
+    status.update({"league_generation": first["generation"], "league_last_publish": time.time(),
+                   "league_ratings_s": round(time.time() - started, 1)})
+
+    def steward_pass():   # the steward finished a race after this build read its calls: add them now
+        if _judged_in.is_set():
+            got_calls = _ratings(checkout, telemetry, env, note)
+            go_on()
+            got = publish.publish_league(output, pending=True)
+            status.update({"league_generation": got["generation"], "league_last_publish": time.time()})
+            _book_steward(got_calls, status)
+
     _run([py, os.path.join(checkout, "scripts", "awards.py")], checkout, env, "awards", abortable=True)
+    steward_pass()
     _run([py, os.path.join(checkout, "scripts", "telemetry", "incident_replays.py"), telemetry], checkout, env, "incident replays",
          abortable=True)
     go_on()
+    taken = _ratings(checkout, telemetry, env, note) if _judged_in.is_set() else {}
+    go_on()
     result = publish.publish_league(output, pending=False)
+    _complete.set()
+    _book_steward(taken, status)
 
     state_path = os.path.join(data_dir, "league", "publish-state.json")
     with open(state_path + ".tmp", "w", encoding="utf-8") as fh:
@@ -381,7 +477,16 @@ async def publish_worker(data_dir, status, note):
         while _changed.is_set():
             _changed.clear()
             await asyncio.sleep(0.5)
+        if _judged_in.is_set() and _complete.is_set() and not _race_in.is_set():
+            status["league_stage"] = "steward calls"
+            try:
+                await asyncio.to_thread(quick_steward, data_dir, status, note)
+            except Preempted as ex:
+                print(f"live league: {ex}", flush=True)
+            except Exception as ex:   # the full build below still brings the calls out
+                note(f"live league: quick steward publish failed: {ex}")
         status["league_stage"] = "building"
+        _building.set()
         try:
             await asyncio.to_thread(rebuild, data_dir, status, note)
         except Preempted as ex:   # publish the new save now, then start the analysis again
@@ -395,3 +500,7 @@ async def publish_worker(data_dir, status, note):
             # Keep provisional output visible and retry shortly without blocking the server.
             await asyncio.sleep(30)
             notify()
+        finally:
+            _building.clear()
+            if _judged_in.is_set():   # judged after the build's last look at the calls
+                notify()

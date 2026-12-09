@@ -154,6 +154,8 @@ def steward_http(path, query, headers):
     parts = path.split("/")
     if parts[2:] == ["races"]:      # public: which races were started / judged, no calls
         return reply(200, json.dumps(steward.races_public(DATA_DIR)))
+    if parts[2:] == ["progress"]:   # public: counts only, for the site's "Being judged: 64%" line
+        return reply(200, json.dumps(steward.progress_public(DATA_DIR, sessions)))
     if parts[2:3] == ["judged"]:    # public: judged races only (the Pages build reads them)
         return reply(200, json.dumps(steward.judged_public(DATA_DIR, parts[3] if len(parts) == 4 else None)))
     if not steward.authorized(headers):
@@ -299,6 +301,8 @@ def status():
             "league_last_publish_s_ago": round(now - state["league_last_publish"], 1) if state["league_last_publish"] else None,
             "league_stage": state["league_stage"], "league_duration_s": state.get("league_duration_s"),
             "league_first_publish_s": state.get("league_first_publish_s"), "league_recent": state.get("league_recent", []),
+            "league_ratings_s": state.get("league_ratings_s"), "league_steward_publish_s": state.get("league_steward_publish_s"),
+            "steward_recent": state.get("steward_recent", []),
             "steward_live": steward.ON,
             "steward": {s.meta["uid"]: s.meta.get("steward") for s in sessions.values() if s.meta.get("steward")},
             "live_viewers": len(watchers), "live": [r["uid"] for r in live_sessions()],
@@ -431,7 +435,7 @@ async def housekeeping():
             for s in sessions.values():
                 if s.rec is not None and now - getattr(s, "_synced", 0) > 2:
                     s.sync_recording()
-            steward_task = asyncio.create_task(asyncio.to_thread(steward.tick, DATA_DIR, sessions, note, league.notify))
+            steward_task = asyncio.create_task(asyncio.to_thread(steward.tick, DATA_DIR, sessions, note, league.steward_judged))
         if now - last_warm > final.PULL_EVERY and (warm_task is None or warm_task.done()):
             # keep the race-stats code (incidents, verdicts) fresh, so a finished race never waits on git
             last_warm = now

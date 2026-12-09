@@ -230,9 +230,24 @@ async function pollWaitlist() {
   try {
     const d = await getJson("/dock.json");
     cloud = d.entries || []; cfg = Object.assign(cfg, d);
+    sayOnTikTok(d.tiktok_say || [], d.now || Date.now() / 1000);
     dot("d-chat", true);
   } catch (e) { dot("d-chat", false); }
   renderWaitlist();
+}
+
+// Race Control's own lines for TikTok (close-to-kick warnings, GreMi 2026-12-09): each once,
+// through Streamer.bot (action tiktok_say_action, argument "message"); only fresh ones (15 min).
+let saidTikTok = store.get("saidTikTok", {});
+function sayOnTikTok(lines, now) {
+  if (!cfg.tiktok_say_action || !sbReady) return;
+  for (const l of lines) {
+    if (!l || !l.id || saidTikTok[l.id] || now - l.at > 900) continue;
+    sbAction(cfg.tiktok_say_action, { message: l.text });
+    saidTikTok[l.id] = l.at;
+  }
+  for (const k of Object.keys(saidTikTok)) if (now - saidTikTok[k] > 3 * 3600) delete saidTikTok[k];
+  store.set("saidTikTok", saidTikTok);
 }
 
 function entries() {

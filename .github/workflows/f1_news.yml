@@ -1,0 +1,33 @@
+name: F1 news for Race Control
+
+# bot/racing.md: the real-F1 facts behind Race Control's quick answers (scripts/f1_news.py).
+# GreMi 2026-12-09: the routine that wrote it died on 22 Oct. Daily, plus Monday
+# morning after a race weekend; the bot re-reads the file from main every 10 minutes.
+on:
+  schedule:
+    - cron: "30 5 * * *"
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: f1-news
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write bot/racing.md
+        run: python3 scripts/f1_news.py
+      - name: Commit when it changed
+        run: |
+          if [ -z "$(git status --porcelain bot/racing.md)" ]; then exit 0; fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add bot/racing.md
+          git commit -m "F1 news for $(date -u +%F)"
+          git pull --rebase origin main && git push

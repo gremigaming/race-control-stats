@@ -41,7 +41,9 @@ class WelcomeTests(unittest.TestCase):
             self.assertNotIn(q, seen[-(len(qs) // 2):])  # none of the last few again
             seen.append(q)
         self.assertEqual(set(seen), set(qs))
-        self.assertIn("Say hi and " + qs[1], w.general_text([1], CONFIG, qs[1]))
+        # GreMi 2026-12-09: the general welcome asks no question any more
+        self.assertNotIn(qs[1], w.general_text([1], CONFIG, qs[1]))
+        self.assertIn("#1558730257593409628", w.general_text([1], CONFIG, qs[1]))
 
     def test_general_text(self):
         self.assertIn("<@1>, the newest driver ", w.general_text([1], CONFIG))

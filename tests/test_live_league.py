@@ -228,7 +228,7 @@ class PreemptTest(unittest.TestCase):
             self.assertIn(("pull", False), steps)
             self.assertEqual(steps[1], ("league results", False))   # only the first build can't be stopped
             self.assertTrue(all(abortable for label, abortable in steps[2:] if label != "pull"))
-            self.assertEqual(pubs, [True, True, False])
+            self.assertEqual(pubs, [True, True, True, False])   # results, names, incidents + SR, everything
             row = status["league_recent"][-1]
             self.assertEqual(row["race"], "Race_Monza_2026_11_22_20_00_00.json")
             self.assertGreaterEqual(row["visible_in_s"], 3)
@@ -238,7 +238,68 @@ class PreemptTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             steps, pubs, status = self._fake_build(tmp, lambda label: label == "awards" and league._race_in.set())
             self.assertEqual(steps[-1], ("preempted", True))
-            self.assertEqual(pubs, [True, True])   # the final publish waits for the build with the new save
+            self.assertEqual(pubs, [True, True, True])   # the final publish waits for the build with the new save
+
+    def test_incidents_and_sr_go_out_before_awards_and_replays(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            league._judged_in.clear()
+            steps, pubs, status = self._fake_build(tmp)
+            labels = [label for label, _ in steps]
+            self.assertLess(labels.index("safety rating"), labels.index("awards"))
+            self.assertIn("league_ratings_s", status)
+
+    def test_steward_finishing_mid_build_is_added_to_that_build(self):
+        """GreMi 2026-12-09: judged calls must not wait for a second full rebuild."""
+        with tempfile.TemporaryDirectory() as tmp:
+            league._judged_at.clear()
+            league._judged_in.clear()
+            for name in ("ai_steward/live_calls.py", "performance_rating.py", "prizes.py"):
+                os.makedirs(os.path.dirname(os.path.join(tmp, "scripts", name)), exist_ok=True)
+                open(os.path.join(tmp, "scripts", name), "w").close()
+            fired = []
+            def judged_during_prizes(label):
+                if label == "prizes" and not fired:
+                    fired.append(1)
+                    league._building.set()
+                    league.steward_judged("00ab")
+            try:
+                steps, pubs, status = self._fake_build(tmp, judged_during_prizes)
+            finally:
+                league._building.clear()
+            labels = [label for label, _ in steps]
+            self.assertEqual(labels.count("live steward calls"), 2)
+            self.assertEqual(labels.count("safety rating"), 2)
+            self.assertLess(labels.index("live steward calls", labels.index("awards")), labels.index("incident replays"))
+            self.assertEqual(pubs, [True, True, True, True, False])
+            self.assertFalse(league._judged_in.is_set())
+            self.assertEqual(status["steward_recent"][-1]["uid"], "00ab")
+            self.assertEqual(league._judged_at, {})
+
+    def test_steward_finishing_while_idle_runs_only_the_rating_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            steps, pubs = [], []
+            def run(cmd, cwd, env, label, timeout=1800, abortable=False):
+                steps.append(label)
+            def pub(folder, pending=False, s3=None):
+                pubs.append(pending)
+                return {"generation": "g"}
+            saved = (league._run, league.publish.publish_league, league.final.checkout, league.sr_rules)
+            league._run, league.publish.publish_league = run, pub
+            league.final.checkout = lambda d, pull=True: tmp
+            league.sr_rules = lambda c: "v2.5"
+            for name in ("ai_steward/live_calls.py", "performance_rating.py", "prizes.py"):
+                os.makedirs(os.path.dirname(os.path.join(tmp, "scripts", name)), exist_ok=True)
+                open(os.path.join(tmp, "scripts", name), "w").close()
+            try:
+                league.steward_judged("00cd")
+                status = {}
+                league.quick_steward(tmp, status, lambda t: None)
+            finally:
+                league._run, league.publish.publish_league, league.final.checkout, league.sr_rules = saved
+            self.assertEqual(steps, ["live steward calls", "performance rating", "safety rating", "prizes"])
+            self.assertEqual(pubs, [True])
+            self.assertEqual(status["steward_recent"][-1]["uid"], "00cd")
+            self.assertFalse(league._judged_in.is_set())
 
     def test_preempted_build_publishes_again_without_the_error_pause(self):
         calls, notes = [], []

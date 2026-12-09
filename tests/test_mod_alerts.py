@@ -42,10 +42,18 @@ class ModAlertTests(unittest.TestCase):
         self.assertEqual(len(out), 3)  # Smithy drove named, so their own car is no hidden match
 
     def test_safety_and_pending(self):
+        import datetime
+        now = datetime.datetime(2026, 12, 5, 12, 0)
         found = M.safety_alerts({"drivers": [
-            {"name": "X", "flags": ["Monza: lost 22 in one race (kick line 20)", "close racing capped"]},
-            {"name": "Y", "flags": [], "banned": True, "sr": -2}]})
+            {"name": "X", "flags": ["Monza 04 Dec 2026 20:17: lost 26.5 kick points in one race (kick line 25)", "close racing capped",
+                                    "Monza: lost 22 in one race (kick line 20)",   # old format, no date: never alerts
+                                    "Spa 20 Nov 2026 20:00: lost 30.0 kick points in one race (kick line 25)"]},   # too old
+            {"name": "Y", "flags": [], "banned": True, "sr": -2}]}, now)
         self.assertEqual(len(found), 2)
+        self.assertEqual(found[0][0], "kick|X|Monza 04 Dec 2026 20:17")
+        again = M.safety_alerts({"drivers": [{"name": "X", "flags": [
+            "Monza 04 Dec 2026 20:17: lost 28.0 kick points in one race (kick line 25)"]}]}, now)
+        self.assertEqual(again[0][0], found[0][0])   # re-scored: same race, no second alert
         self.assertEqual(M.pending(found + found, {found[0][0]}), [found[1]])
 
     def test_label(self):

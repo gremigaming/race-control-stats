@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-04",
+  "date": "2026-12-09",
   "already_sent": false,
-  "news": "Mercedes and Red Bull bring late aero upgrades to the Abu Dhabi finale, including a Mercedes 'Macarena' rear wing, while McLaren bring nothing new.",
-  "source": "https://racingnews365.com/final-f1-car-upgrades-revealed-as-three-teams-bring-developments-to-abu-dhabi-gp",
-  "topic": "Mercedes and Red Bull are bolting new parts on for the very last race of the season, and McLaren are not. Ask chat: is a final-race upgrade smart data for next year, or wasted money? And would you take the risk if P3 in the constructors was on the line?",
-  "line_a": "🚨 NEW WINGS FOR THE LAST RACE?! 😱 MCLAREN NOTHING?! 🔥👀",
-  "line_b": "🎯 ONE SHOT QUALI 😤 ONE LAP, ZERO MISTAKES. CAN YOU? 🏁🔥",
+  "news": "McLaren filed a right of review against Norris's five-second Abu Dhabi penalty, which cost them P3 in the constructors to Red Bull by one point.",
+  "source": "https://www.racefans.net/2026/12/08/mclaren-requests-review-of-norriss-penalty-which-cost-team-third-in-championship/",
+  "topic": "McLaren are trying to overturn Norris's Abu Dhabi penalty after losing P3 in the constructors to Red Bull by a single point. Ask chat: fair penalty or harsh call, and should a team ever get to reopen a race result after the season is over?",
+  "line_a": "🚨 MCLAREN WANT POINTS BACK?! 😱 ONE POINT DRAMA ⚖️🔥",
+  "line_b": "🎲 RANDOM GRID 😤 ANY GRID SLOT... CLEANER THAN ME? 🧼🏁",
   "challenge": ""
 }

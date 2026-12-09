@@ -30,7 +30,7 @@ import discord
 from bot.brain import Brain, HandOff
 from bot.members import GUILD_ID, Members
 from bot.profiles import write_profiles
-from bot import (award_roles, checkin, giveaway, giveaway_link, leaves, league_promos, mod_alerts, prestream, steward_grading,
+from bot import (award_roles, checkin, giveaway, giveaway_link, kick_warnings, leaves, league_promos, mod_alerts, prestream, steward_grading,
                  scheduled_posts, socials_live, twitch_chat, welcome, wordle, youtube_chat)
 
 from bot.replies import (CHANGE_REQUESTS_ID, FIRE_HEADERS, FIRE_URL, Cooldown, approval_body,
@@ -109,6 +109,7 @@ async def on_ready():
         asyncio.create_task(youtube_chat.run(os.environ["DISCORD_BOT_TOKEN"]))
         asyncio.create_task(giveaway_link.run())
         asyncio.create_task(mod_alerts.run(bot))
+        asyncio.create_task(kick_warnings.run())
         asyncio.create_task(steward_grading.run(bot))
         asyncio.create_task(socials_live.run(bot, GUILD_ID))
         asyncio.create_task(welcomer.run())
@@ -219,6 +220,9 @@ async def backfill(days=90):
 
 # Tags and plans Claude is working on: message id -> set when Claude's reply lands
 waiting = {}
+# The "🔎 research" note per tagged message: deleted once the answer lands
+# (GreMi 2026-12-09: the note stayed above every researched answer)
+research_notes = {}
 FEEDBACK_CHANNEL_ID = 1556941698490306621  # feedback-and-suggestions
 FEEDBACK_NOTE = ("I can't change the server, only the mods can ask for that. "
                  f"Drop your idea in <#{FEEDBACK_CHANNEL_ID}> and the team will look at it!")
@@ -242,6 +246,7 @@ async def type_until_answered(channel, message_id):
         log.warning("no answer for %s after %ss", message_id, TYPING_FOR)
     finally:
         waiting.pop(message_id, None)
+        research_notes.pop(message_id, None)  # no answer came: the note stays
 
 
 async def hand_over(channel, message_id, body, failed_text, reply_to):
@@ -270,6 +275,12 @@ async def on_message(message):
     ref = message.reference.message_id if message.reference else None
     if message.author == bot.user and ref in waiting:
         waiting[ref].set()  # Claude answered, stop typing
+        note = research_notes.pop(ref, None)
+        if note is not None and note.id != message.id:
+            try:
+                await note.delete()
+            except discord.DiscordException as e:
+                log.info("research note not deleted: %s", e)
         return
     if message.author.bot or not tags_me(message):
         return
@@ -293,7 +304,7 @@ async def on_message(message):
             if e.change:
                 await post_change_request(message, str(e))
                 return
-            await message.reply(RESEARCH_NOTE, mention_author=False)
+            research_notes[message.id] = await message.reply(RESEARCH_NOTE, mention_author=False)
         except anthropic.APIError as e:
             log.warning("Claude API failed, handing to Claude Code: %s", e)
     if not staff:

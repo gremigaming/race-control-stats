@@ -146,3 +146,43 @@ class ScheduleTests(unittest.TestCase):
         self.assertTrue(replies.ASKS_STREAM_RACES.search("who dnfed in singapore last weekend?"))
         self.assertTrue(replies.ASKS_STREAM_RACES.search("wie heeft gewonnen vorige stream"))
         self.assertFalse(replies.ASKS_STREAM_RACES.search("tell me a joke"))
+
+    def test_partner_only_on_buying_words(self):
+        # GreMi 2026-12-09: "No wheel knowledge" got the GREMI10 code
+        briefing = "Partner: Simgasm GREMI10\nOther line"
+        self.assertNotIn("Partner", replies.briefing_for(briefing, "No wheel knowledge"))
+        self.assertNotIn("Partner", replies.briefing_for(briefing, "my pedals broke lol"))
+        self.assertIn("Partner", replies.briefing_for(briefing, "which wheel should I buy?"))
+        self.assertIn("Partner", replies.briefing_for(briefing, "any discount code?"))
+
+    def test_claims_done(self):
+        self.assertTrue(replies.claims_done(
+            "Hey thomas_opjo, got it - your EA ID's updated from small_octopus35 to thomas_opjo!"))
+        self.assertTrue(replies.claims_done("Done, I've merged Plum and Samsam."))
+        self.assertTrue(replies.claims_done("Ik heb je naam aangepast"))
+        for fine in ("It's updated after each stream on the site.", "I fixed nothing, mate",
+                     "Fair point, those are ancient history now!", "Got it, Shw1ks is on board!",
+                     "The setups are updated by GreMi."):
+            self.assertFalse(replies.claims_done(fine), fine)
+
+    def test_unknown_times(self):
+        given = "Wed 09 Dec 19:00 Amsterdam time = <t:1796407200:F>"
+        self.assertEqual(replies.unknown_times("Tonight <t:1796407200:F>!", given), [])
+        self.assertEqual(replies.unknown_times("Austin on <t:1724079600>", given), ["1724079600"])
+
+    def test_alltime_lines(self):
+        data = {"about": "All stream races since 2026-04-28 (3 races)",
+                "top": ["most wins: QDR_SHW1KS 2, GreMi 1"],
+                "drivers": {"gremi": "GreMi: 3 races, 1 wins", "qdr_shw1ks": "QDR_SHW1KS: 2 races, 2 wins",
+                            "[prai samsam": "[PRAI samsam: 1 races, 0 wins", "jo": "Jo: 1 races"}}
+        out = replies.alltime_lines(data, ["TTV/GreMi_Gaming"], "am I faster than shw1ks?")
+        self.assertIn("GreMi: 3 races", out)
+        self.assertIn("QDR_SHW1KS: 2 races", out)
+        self.assertNotIn("most wins", out)
+        self.assertIn("[PRAI samsam", replies.alltime_lines(data, [], "is samsam good"))
+        self.assertNotIn("Jo:", replies.alltime_lines(data, [], "jo is fast", top=True))  # too short to match
+        self.assertIn("most wins", replies.alltime_lines(data, [], "", top=True))
+        self.assertEqual(replies.alltime_lines(data, [], "hello there"), "")
+        self.assertEqual(replies.alltime_lines("(unavailable)", ["x"], "x"), "")
+        self.assertTrue(replies.ASKS_DRIVER.search("do i have a win ALL TIME"))
+        self.assertTrue(replies.ASKS_DRIVER.search("am i fast or slow"))

@@ -1,7 +1,6 @@
-Updated 2026-10-22.
-F1 latest: Singapore, 11 Oct. Verstappen won from pole, his first Marina Bay win and second in a row; Leclerc 2nd, Antonelli 3rd. He also won the sprint; Russell crashed out of it.
-Before: Bahrain GP held in Malaysia, 4 Oct. Verstappen won in the rain, Antonelli 2nd, Hamilton 3rd.
-Standings: Antonelli 340, Russell 238, Hamilton 229, Verstappen 221. Antonelli could clinch in Austin.
-F1 next: Austin 25 Oct, Mexico 1 Nov, Brazil 8 Nov.
-WEC: Barcelona 18 Oct won by #8 Toyota, sealing Toyota's 8th makers' title; finale Monza 8 Nov.
+Updated 2026-12-09 (Jolpica F1 API). Today is Wednesday 09 Dec 2026.
+F1 latest: Abu Dhabi GP, 6 Dec 2026 (round 23). Verstappen won, Piastri 2nd, Antonelli 3rd (pole Hadjar).
+Before: Qatar GP, 29 Nov. Antonelli won, Russell 2nd, Piastri 3rd (pole Russell).
+2026 champion: Andrea Kimi Antonelli. Final standings: Antonelli 442, Verstappen 341, Russell 294, Norris 284.
+The 2026 season is over.
 LMU: v1.4.2 out; v1.5 planned before year end.
