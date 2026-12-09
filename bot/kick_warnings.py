@@ -4,7 +4,7 @@ After each race, once the league data has the new race, Race Control posts one
 line in Twitch and YouTube chat (and TikTok, through GreMi's OBS lobby dock and
 Streamer.bot) for every driver who:
 - lost WARN_RACE (15) or more kick points in that race, or
-- is on WARN_STREAM (30) or more kick points this stream (once per stream);
+- is on WARN_STREAM (30) or more penalty points this stream (once per stream);
 - went past a kick line itself (settings kick_race / kick_stream, 25 / 40 since
   2026-12-09): a public 🔴 KICK line asking them to leave and cool down, welcome
   back next stream. The mods still get their MOD-ALERTS post;
@@ -129,8 +129,8 @@ def message(name, where, race, stream, lines, done):
             done["warned"].append(key)
             what = (f"over the kick lines of {num(kr)} per race and {num(ks)} per stream" if over_race
                     else f"over the kick line of {num(ks)} per stream")
-            return f"🔴 KICK | {name} lost {num(race)} kick points at {where} and is on −{num(stream)} this stream, {what}. {LEAVE}"
-        return f"🔴 KICK | {name} lost {num(race)} kick points at {where}, over the kick line of {num(kr)} in one race. {LEAVE}"
+            return f"🔴 KICK | {name} lost {num(race)} penalty points at {where} and is on −{num(stream)} this stream, {what}. {LEAVE}"
+        return f"🔴 KICK | {name} lost {num(race)} penalty points at {where}, over the kick line of {num(kr)} in one race. {LEAVE}"
     if key in done["over"]:
         return None   # already past the stream line: no more warnings
     warn_race = race >= WARN_RACE
@@ -138,12 +138,12 @@ def message(name, where, race, stream, lines, done):
     if warn_stream:
         done["warned"].append(key)
     if warn_race and warn_stream:
-        return (f"🟡 WARNING | {name} lost {num(race)} kick points at {where} and is on −{num(stream)} this stream. "
+        return (f"🟡 WARNING | {name} lost {num(race)} penalty points at {where} and is on −{num(stream)} this stream. "
                 f"Kick lines are {num(kr)} per race and {num(ks)} per stream. Clean laps from here please 🙏")
     if warn_race:
-        return f"🟡 WARNING | {name} lost {num(race)} kick points at {where}. The kick line is {num(kr)} in one race, so keep it clean next race 🙏"
+        return f"🟡 WARNING | {name} lost {num(race)} penalty points at {where}. The kick line is {num(kr)} in one race, so keep it clean next race 🙏"
     if warn_stream:
-        return (f"🟡 WARNING | {name} is on −{num(stream)} kick points this stream. The kick line is {num(ks)}, "
+        return (f"🟡 WARNING | {name} is on −{num(stream)} penalty points this stream. The kick line is {num(ks)}, "
                 f"so one more messy race could mean a kick.")
     return None
 

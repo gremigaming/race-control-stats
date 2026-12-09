@@ -43,7 +43,7 @@ class KickWarningTests(unittest.TestCase):
     def test_messages(self):
         done = {"warned": [], "over": []}
         both = K.message("Fuller", "Silverstone", 19, 37.5, (25, 40), done)
-        self.assertTrue(both.startswith("🟡 WARNING | Fuller lost 19 kick points at Silverstone and is on −37.5 this stream."))
+        self.assertTrue(both.startswith("🟡 WARNING | Fuller lost 19 penalty points at Silverstone and is on −37.5 this stream."))
         self.assertIsNone(K.message("Fuller", "Imola", 3, 38, (25, 40), done))  # stream warning only once
         over = K.message("Fuller", "Jeddah", 17, 54.5, (25, 40), done)
         self.assertIn("over the kick line of 40 per stream. Time to leave the lobby", over)
