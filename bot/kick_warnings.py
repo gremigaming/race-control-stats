@@ -112,13 +112,14 @@ def stream_races(safety, si):
     return [(f, per[f]) for f in files]
 
 
-LEAVE = "Time to leave the lobby and cool down for today. You're welcome back next stream 👋"
+LEAVE = "Please leave the lobby for now. You're welcome to join again next stream 👋"
 LOW_SR = 20          # SR below this gets one heads-up (GreMi 2026-12-09)
 
 
 def message(name, where, race, stream, lines, done):
     """The line for one driver after one race, or None. done = this stream's
-    {"warned": [...], "over": [...]} (driver lower names), updated here."""
+    {"warned": [...], "over": [...]} (driver lower names), updated here.
+    Wording GreMi 2026-12-09: "lost X SR", "kick threshold of N SR loss"."""
     key = name.lower()
     kr, ks = lines
     over_race = race >= kr
@@ -127,10 +128,10 @@ def message(name, where, race, stream, lines, done):
         if over_stream:
             done["over"].append(key)
             done["warned"].append(key)
-            what = (f"over the kick lines of {num(kr)} per race and {num(ks)} per stream" if over_race
-                    else f"over the kick line of {num(ks)} per stream")
-            return f"🔴 KICK | {name} lost {num(race)} penalty points at {where} and is on −{num(stream)} this stream, {what}. {LEAVE}"
-        return f"🔴 KICK | {name} lost {num(race)} penalty points at {where}, over the kick line of {num(kr)} in one race. {LEAVE}"
+            what = (f"the kick thresholds of {num(kr)} SR loss in one race and {num(ks)} SR loss in one stream" if over_race
+                    else f"the kick threshold of {num(ks)} SR loss in one stream")
+            return f"🔴 KICK | {name} lost {num(race)} SR at {where} and {num(stream)} SR this stream, thereby breaching {what}. {LEAVE}"
+        return f"🔴 KICK | {name} lost {num(race)} SR at {where}, thereby breaching the kick threshold of {num(kr)} SR loss in one race. {LEAVE}"
     if key in done["over"]:
         return None   # already past the stream line: no more warnings
     warn_race = race >= WARN_RACE
@@ -138,12 +139,12 @@ def message(name, where, race, stream, lines, done):
     if warn_stream:
         done["warned"].append(key)
     if warn_race and warn_stream:
-        return (f"🟡 WARNING | {name} lost {num(race)} penalty points at {where} and is on −{num(stream)} this stream. "
-                f"Kick lines are {num(kr)} per race and {num(ks)} per stream. Clean laps from here please 🙏")
+        return (f"🟡 WARNING | {name} lost {num(race)} SR at {where} and {num(stream)} SR this stream. "
+                f"The kick thresholds are {num(kr)} SR loss in one race and {num(ks)} SR loss in one stream. Clean laps from here please 🙏")
     if warn_race:
-        return f"🟡 WARNING | {name} lost {num(race)} penalty points at {where}. The kick line is {num(kr)} in one race, so keep it clean next race 🙏"
+        return f"🟡 WARNING | {name} lost {num(race)} SR at {where}. The kick threshold is {num(kr)} SR loss in one race, so keep it clean next race 🙏"
     if warn_stream:
-        return (f"🟡 WARNING | {name} is on −{num(stream)} penalty points this stream. The kick line is {num(ks)}, "
+        return (f"🟡 WARNING | {name} lost {num(stream)} SR this stream. The kick threshold is {num(ks)} SR loss in one stream, "
                 f"so one more messy race could mean a kick.")
     return None
 

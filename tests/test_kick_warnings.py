@@ -43,12 +43,12 @@ class KickWarningTests(unittest.TestCase):
     def test_messages(self):
         done = {"warned": [], "over": []}
         both = K.message("Fuller", "Silverstone", 19, 37.5, (25, 40), done)
-        self.assertTrue(both.startswith("🟡 WARNING | Fuller lost 19 penalty points at Silverstone and is on −37.5 this stream."))
+        self.assertTrue(both.startswith("🟡 WARNING | Fuller lost 19 SR at Silverstone and 37.5 SR this stream."))
         self.assertIsNone(K.message("Fuller", "Imola", 3, 38, (25, 40), done))  # stream warning only once
         over = K.message("Fuller", "Jeddah", 17, 54.5, (25, 40), done)
-        self.assertIn("over the kick line of 40 per stream. Time to leave the lobby", over)
+        self.assertIn("threshold of 40 SR loss in one stream. Please leave the lobby for now.", over)
         self.assertIsNone(K.message("Fuller", "Spa", 16, 60, (25, 40), done))   # staff are on it
-        self.assertIn("over the kick line of 25 in one race", K.message("NEX", "Brazil", 28.5, 28.5, (25, 40), done))
+        self.assertIn("threshold of 25 SR loss in one race", K.message("NEX", "Brazil", 28.5, 28.5, (25, 40), done))
         self.assertIsNone(K.message("Reeky", "Brazil", 14.9, 14.9, (25, 40), done))
 
     def test_new_lines_once_per_race_and_skip_old_races_on_first_look(self):
@@ -60,7 +60,7 @@ class KickWarningTests(unittest.TestCase):
         state = {}
         out = K.new_lines(data, state, NOW)   # first look: only the newest race
         self.assertEqual(len(out), 1)
-        self.assertIn("NEX lost 31.5", out[0])
+        self.assertIn("NEX lost 31.5 SR", out[0])
         self.assertEqual(K.new_lines(data, state, NOW), [])
         state = {"stream": DAY, "seen": [], "warned": [], "over": []}
         out = K.new_lines(data, state, NOW)
