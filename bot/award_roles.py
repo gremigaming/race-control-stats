@@ -1,6 +1,7 @@
 """The five award roles and the VIP role (GreMi 2026-10-13).
 
-Award roles: race-stats ranks the drivers over the last 5 finished streams
+Award roles: race-stats ranks the drivers over this month's finished streams (GreMi
+2026-12-09; before that the last 5 streams)
 (league/awards.json, scripts/awards.py there). Each role goes to the best
 driver who has linked their Discord (bot/links.py), never GreMi (then the next
 one). GreMi 2026-11-12 (members: "it changes when there is no stream"): roles
@@ -155,7 +156,7 @@ async def sync_awards(guild, owner_id, state):
                 if m.id != uid:
                     await m.remove_roles(role, reason="Award role moved to the best driver")
             if member and role not in member.roles:
-                await member.add_roles(role, reason="Best over the last 5 streams")
+                await member.add_roles(role, reason="Best this month")
         if new_stream:
             state["last_stream"] = ids[-1]
             save_state(state)
@@ -175,7 +176,7 @@ async def announce(guild, state, discord):
         return
     channel = guild.get_channel(F1_CHAT_ID) or await guild.fetch_channel(F1_CHAT_ID)
     winners = {p["uid"] for p in pending}
-    await channel.send("\n".join(p["text"] for p in pending) + "\n-# Over the last 5 streams, "
+    await channel.send("\n".join(p["text"] for p in pending) + "\n-# Best driver this month, "
                        "updated after each stream. Link your driver name in "
                        "<#1558730257593409628> to compete.",
                        allowed_mentions=discord.AllowedMentions(users=[
