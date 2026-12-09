@@ -100,12 +100,9 @@ class AwardTests(unittest.TestCase):
         rank[1]["last"] = False
         self.assertEqual(ar.choose({"uid": 3}, rank, self.LINKED, {2, 3}, 1, True)[0], 3)
 
-    def test_one_award_per_driver(self):
-        self.assertEqual(ar.choose({"uid": 2}, self.RANK, self.LINKED, {1, 2, 3}, 1, True, {2})[0], 3)
-        # between streams nothing moves, even for a driver with several
-        self.assertEqual(ar.choose({"uid": 2}, self.RANK, self.LINKED, {1, 2, 3}, 1, False, {2})[0], 2)
-        # nobody else qualifies: the holder keeps it
-        self.assertEqual(ar.choose({"uid": 2}, self.RANK, {"shw1ks": 2}, {1, 2, 3}, 1, True, {2})[0], 2)
+    def test_a_driver_can_hold_several(self):
+        state = {"uid": 2}
+        self.assertEqual(ar.choose(state, self.RANK, self.LINKED, {1, 2, 3}, 1, True)[0], 2)
 
     def test_once_per_stream(self):
         state = {"last_stream": "2026-12-04T19:23"}
