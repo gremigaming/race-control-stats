@@ -185,6 +185,8 @@ def bot_events(s, cfg, events):
             engine.live(s, cfg, bool(ev["live"]), t)
         elif k == "check":
             engine.check_result(s, cfg, ev["key"], ev["idkey"], ev.get("answer"))
+        elif k == "draw":  # GreMi typed !draw in his own Twitch chat (only works while sign-up is open)
+            engine.draw_now(s, cfg, t)
 
 
 class Handler(BaseHTTPRequestHandler):

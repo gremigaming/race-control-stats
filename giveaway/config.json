@@ -45,14 +45,14 @@
   "discord": {"guild": 1079917337165172876, "channel": 1082967543142162522, "ping_role_name": "Giveaway Ping"},
   "tiktok_action": "Giveaway message Tiktok",
   "messages": {
-    "open_twitch": "🎁 BAR FULL! The €{euro} giveaway is OPEN. Type !giveaway to join with your tickets. Sign-up closes when GreMi draws. Your tickets: gremigaming.com/giveaway",
+    "open_twitch": "🎁 BAR FULL! The €{euro} giveaway is OPEN. Type !giveaway to join with your tickets. Sign-up closes when GreMi draws. Your tickets: gremigaming.github.io/race-stats/giveaway",
     "open_youtube": "🎁 BAR FULL! The €{euro} giveaway is OPEN. Type !giveaway to join. Subscribed + chatted this stream = you're in. Sign-up closes when GreMi draws.",
     "open_tiktok": "🎁 BAR FULL! €{euro} giveaway is OPEN. Type !giveaway to join. Followers only. Closes when GreMi draws!",
-    "open_discord": "{ping} 🎁 The giveaway bar is full! Level {level} · €{euro} gift card. Sign-up is open now until GreMi draws at the end of the stream. Type !giveaway in Twitch, YouTube or TikTok chat, or join on gremigaming.com/giveaway. You need to follow from before the bar filled. Winner has 30 seconds to answer in chat!",
+    "open_discord": "{ping} 🎁 The giveaway bar is full! Level {level} · €{euro} gift card. Sign-up is open now until GreMi draws at the end of the stream. Type !giveaway in Twitch, YouTube or TikTok chat, or join on gremigaming.github.io/race-stats/giveaway. You need to follow from before the bar filled. Winner has 30 seconds to answer in chat!",
     "reminder": "⏳ Still time! Type !giveaway to join the €{euro} giveaway. {count} in so far.",
     "joined": "✅ {name} is in with {tickets}",
     "already": "{name}, you're already in with {tickets}",
-    "not_open": "{name}, the giveaway isn't open yet: the bar is at {points} / {goal}. Every sub, bit, follow and chat helps! gremigaming.com/giveaway",
+    "not_open": "{name}, the giveaway isn't open yet: the bar is at {points} / {goal}. Every sub, bit, follow and chat helps! gremigaming.github.io/race-stats/giveaway",
     "no_tickets": "Sorry {name}, you need at least {per} points this bar for a ticket. Keep chatting and you're in next time!",
     "late_follow": "Sorry {name}, you need to follow before the giveaway starts. Follow now and you're in next time!",
     "yt_not_chatted": "Sorry {name}, on YouTube you need to have chatted this stream before the bar filled. You're in next time!",
@@ -63,6 +63,6 @@
     "no_claim": "⏱️ No answer from {name}. Spinning again…",
     "no_entries": "The giveaway wheel is empty, so the €{euro} gift card stays for the next bar.",
     "login_ok": "✅ {name}, you're logged in on the giveaway page!",
-    "login_bad": "{name}, that login code is unknown or expired. Make a new one on gremigaming.com/giveaway"
+    "login_bad": "{name}, that login code is unknown or expired. Make a new one on gremigaming.github.io/race-stats/giveaway"
   }
 }
