@@ -80,6 +80,22 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def test_progress_counts_only_and_tops_out_below_100_until_judged(tmp_path):
+    s = FakeSession(COLL, newest=400.0)
+    s.meta["finished_at"] = __import__("time").time()
+    by = lambda u: s if u == "00ab" else None
+    steward.receive(str(tmp_path), json.dumps({"uid": "00ab", "candidates": ["a", "b", "c", "d"],
+                                               "calls": {"a": {"t0": 1}, "b": {"t0": 2}}, "checked_until": 400}), by)
+    got = steward.progress_public(str(tmp_path), {"x": s})["races"][0]
+    assert (got["found"], got["judged_count"], got["judged"]) == (4, 2, False)
+    assert got["pct"] == 60          # 20% scan (done) + 80% x 2/4 judged
+    assert "calls" not in got        # unjudged calls stay private
+    steward.receive(str(tmp_path), json.dumps({"uid": "00ab", "calls": {"c": {"t0": 3}, "d": {"t0": 4}}}), by)
+    assert steward.progress_public(str(tmp_path), {"x": s})["races"][0]["pct"] == 99
+    d = steward.load(str(tmp_path), "00ab")
+    assert set(d["call_at"]) == {"a", "b", "c", "d"} and set(d["found_at"]) == {"a", "b", "c", "d"}
+
+
 def test_judged_public_shows_only_judged(tmp_path):
     from live import steward
     steward.save(str(tmp_path), "aaaa", {"uid": "aaaa", "calls": {"x": {}}, "judged": True, "updates": 3})

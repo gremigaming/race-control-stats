@@ -90,11 +90,16 @@ def receive(data_dir, msg, sessions_by_hex):
         return {"ok": False, "error": "calls must be {id: call}"}
     with _lock:
         d = load(data_dir, uid)
+        now = time.time()
         for k, v in calls.items():
             if isinstance(v, dict):
                 d["calls"][str(k)] = v
+                d.setdefault("call_at", {}).setdefault(str(k), now)   # when each call came in (timing audits)
         if isinstance(m.get("candidates"), list):
             d["candidates"] = sorted(set(d["candidates"]) | {str(x) for x in m["candidates"]})
+            seen = d.setdefault("found_at", {})
+            for c in d["candidates"]:
+                seen.setdefault(c, now)
         if isinstance(m.get("checked_until"), (int, float)):
             d["checked_until"] = max(d.get("checked_until") or 0, float(m["checked_until"]))
         if "done" in m:
@@ -218,16 +223,16 @@ def tick_one(data_dir, s, now, note, notify_league):
             st["judged"] = now
             with _lock:
                 d = load(data_dir, uid)
-                d.update(judged=True, judged_at=now,
+                d.update(judged=True, judged_at=now, finished_at=s.meta.get("finished_at"),
                          coll=[{"t": e["t"], "a": e["a"], "b": e["b"]} for e in s.meta.get("events") or [] if e.get("code") == "COLL" and "a" in e])
                 save(data_dir, uid, d)
             def _publish():      # in its own thread: a slow upload must not hold up the next race's start
+                notify_league(uid)     # first: the league build now shows the race's incidents
                 try:
                     if HOLD:
                         republish(s, data_dir)   # the replay viewer gets the calls too
                 except Exception as ex:
                     note(f"steward: replay calls for {uid} not published: {ex}")
-                notify_league()        # the league build now shows the race's incidents
             threading.Thread(target=_publish, daemon=True).start()
             s.dirty = True
         elif now - s.meta.get("finished_at", now) > ALERT_AFTER and not st.get("alerted"):
@@ -251,6 +256,39 @@ def races_public(data_dir):
         out.append({k: d.get(k) for k in ("uid", "track", "started", "fired_at", "done", "judged", "updates")}
                    | {"calls": len(d.get("calls") or {}), "routine_started": bool(d.get("fire_reply") and "session" in d["fire_reply"])})
     return sorted(out, key=lambda x: x.get("started") or "")
+
+
+PROGRESS_HOURS = 3
+
+
+def progress_public(data_dir, sessions):
+    """Public, counts only (GreMi 2026-12-09): how far the steward is with each recent race, for the
+    "Being judged: 64%" line on the site's incident viewer. Calls themselves stay private until judged."""
+    now = time.time()
+    out = []
+    for s in list(sessions.values()):
+        try:
+            if not s.is_race() or s.newest() is None:
+                continue
+            if s.meta["finished"] and now - s.meta.get("finished_at", now) > PROGRESS_HOURS * 3600:
+                continue
+            uid = s.meta["uid"]
+            d = load(data_dir, uid)
+            cands = d.get("candidates") or []
+            calls = d.get("calls") or {}
+            done = sum(1 for c in cands if c in calls)
+            end = race_end(s) or 0.0
+            scan = min(1.0, (d.get("checked_until") or 0) / end) if end > 0 else 0.0
+            judge = done / len(cands) if cands else (1.0 if scan >= 0.99 else 0.0)
+            judged = bool(d.get("judged") or s.meta.get("steward", {}).get("judged"))
+            pct = 100 if judged else min(99, int(100 * (0.2 * scan + 0.8 * judge)))
+            out.append({"uid": uid, "track": s.manifest().get("track"), "started": s.manifest().get("started"),
+                        "finished": bool(s.meta["finished"]), "judged": judged, "found": len(cands),
+                        "judged_count": done, "scanned_s": round(d.get("checked_until") or 0, 1),
+                        "race_s": round(end, 1), "pct": pct, "updated": d.get("updated")})
+        except Exception:   # one odd race must not break the endpoint
+            continue
+    return {"on": ON, "now": now, "races": sorted(out, key=lambda r: r.get("started") or "", reverse=True)}
 
 
 def judged_public(data_dir, uid=None):
