@@ -128,8 +128,9 @@ def promises_check(text):
 TOPIC_LINES = {
     "Joining:": re.compile(r"join|role|rol|channel|kanaal|onboard|member|lid|unlock|ping|notify", re.I),
     "Rules:": re.compile(r"rule|regel|allowed|mag ik|spam|promo|ban|kick|warn|incident|steward", re.I),
-    "Partner:": re.compile(r"simgasm|rig|seat|stoel|cockpit|gear|discount|korting|code|partner"
-                           r"|wheel|stuur|pedal|\bbuy|kopen", re.I),
+    # Buying words only (GreMi 2026-12-09): "no wheel knowledge" got the GREMI10 code
+    "Partner:": re.compile(r"simgasm|\brig\b|\bseat|stoel|cockpit|discount|korting|\bcode\b|partner"
+                           r"|\bbuy|kopen|\bkoop|upgrade|\bshop", re.I),
     "Weekly giveaway:": re.compile(r"giveaway|\bwin\b|winn|prize|prijs|gift ?card|entr|loot|draw"
                                    r"|trekking|prize hunter|vip|\bog\b|award|booster|\bsubs?\b", re.I),
 }
@@ -141,6 +142,74 @@ ASKS_STREAM_RACES = re.compile(
     r"\b(dnf\w*|retir\w*|crash\w*|won|wins?|winner|podium|fastest|standings|championship"
     r"|points?|punten|gewonnen|winnaar|races?|raced|race ?stats|uitslag|results?|leaderboard"
     r"|p[1-3]|last stream|vorige stream)\b", re.I)
+
+
+# The quick model sometimes says it did something ("your EA ID's updated"), but it
+# can't change anything (GreMi 2026-12-09). Such a reply is handed to Claude Code
+# (staff) or becomes "a mod can help" (members) instead.
+CLAIMS_DONE = re.compile(
+    r"\b(i'?ve|i have|i)\s+(just\s+)?(updated|changed|fixed|added|removed|deleted|saved|noted|logged"
+    r"|flagged|merged|renamed|linked|unlinked|corrected|edited)\b(?!\s+(nothing|anything))"
+    r"|\b(it'?s|that'?s|your \w+(\s\w+)?'s)\s+(now\s+)?(all\s+)?"
+    r"(updated|changed|fixed|sorted|merged|renamed|linked|corrected|saved|done)\b(?!\s+(after|every|each|daily|weekly|once|when))"
+    r"|\b(is|are|has been|have been)\s+now\s+(updated|changed|fixed|merged|renamed|linked|corrected)\b"
+    r"|\b(updated|changed|fixed|merged|renamed)\s+(it|that|them|your|you)\b"
+    r"|\b(ik heb|heb ik)\b.{0,30}\b(aangepast|veranderd|gewijzigd|toegevoegd|verwijderd|opgeslagen)\b"
+    r"|\bis (nu )?(aangepast|veranderd|gewijzigd)\b", re.I)
+
+
+def claims_done(text):
+    return bool(CLAIMS_DONE.search(text))
+
+
+TIMESTAMP = re.compile(r"<t:(-?\d+)(?::[tTdDfFR])?>")
+
+
+def unknown_times(reply, context):
+    """Discord <t:...> times in the reply that appear nowhere in what the model was
+    given: made up (1 Dec 2026 it gave a 2024 time for "the next stream")."""
+    known = set(TIMESTAMP.findall(context))
+    return [t for t in TIMESTAMP.findall(reply) if t not in known]
+
+
+# Questions about how good someone is, or about records: the all-time stream race
+# lines (race-stats league/alltime.json) load for these and for ASKS_STREAM_RACES
+ASKS_DRIVER = re.compile(
+    r"\b(fast\w*|slow\w*|quick\w*|snel\w*|best\w*|beste|goat\w*|dominant\w*|bottl\w*|consistent"
+    r"|all[- ]?time|ever|ooit|record\w*|career|carri[eè]re|stats?|statistie\w*|who am i|wie ben ik"
+    r"|am i good|ben ik goed|ranking|rank\w*)\b", re.I)
+ASKS_TOP_DRIVERS = re.compile(
+    r"\b(most|meeste|best\w*|beste|top|who|wie|record\w*|all[- ]?time|ever|ooit|leader\w*|goat\w*|ranking)\b", re.I)
+GREMI_DRIVER = "ttv/gremi_gaming"
+
+
+def alltime_lines(data, drivers, text, top=False, limit=6):
+    """The all-time lines for the given driver names (asker, tagged members) plus
+    drivers named in the text, at most `limit`, and the top-5 lines when `top`.
+    data: race-stats league/alltime.json. Returns "" when there is nothing."""
+    if not isinstance(data, dict):
+        return ""
+    table = data.get("drivers") or {}
+
+    def squash(n):
+        return re.sub(r"[^a-z0-9]", "", n.lower())
+    keys = []
+    for d in drivers:
+        k = "gremi" if (d or "").lower() == GREMI_DRIVER else (d or "").lower()
+        if k in table and k not in keys:
+            keys.append(k)
+    words = {squash(w) for w in re.findall(r"[\w\-\[\]/]+", text or "")}
+    words = {w for w in words if len(w) >= 4}
+    for k in table:
+        sk = squash(re.sub(r"^\s*\[[^\]]*\]\s*", "", k))
+        if len(sk) >= 4 and k not in keys and (sk in words or any(len(w) >= 5 and w in sk for w in words)):
+            keys.append(k)
+    lines = [table[k] for k in keys[:limit]]
+    if top:
+        lines += data.get("top") or []
+    if not lines:
+        return ""
+    return "\n".join([data.get("about") or "All stream races"] + lines)
 
 
 def briefing_for(briefing, text):

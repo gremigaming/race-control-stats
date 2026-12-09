@@ -7,6 +7,7 @@ the staff page. A driver name belongs to one member at a time.
 Stored on the server only (LINKS file), never in this public repo.
 No Discord code here, so it can be tested on its own.
 """
+import datetime
 import contextlib
 import difflib
 import fcntl
@@ -232,3 +233,24 @@ def tips_picture(index, name):
     if not entry or not entry.get("picture"):
         return None
     return f"{TIPS_BASE}{entry['picture']}?h={entry.get('hash', '')}"
+
+
+def _tips_entry(index, name):
+    drivers = (index or {}).get("drivers") or {}
+    return drivers.get(name) or next(
+        (v for k, v in drivers.items() if k.lower() == (name or "").strip().lower()), None)
+
+
+def tips_span(index, name):
+    """"from 40 races, 20 Oct to 4 Dec" for a driver's tips card, or "" when
+    tips.json has no dates (GreMi 2026-12-09: show which races the tips are about)."""
+    e = _tips_entry(index, name) or {}
+    try:
+        start = datetime.date.fromisoformat(e["from"])
+        end = datetime.date.fromisoformat(e["to"])
+        races = int(e["races"])
+    except (KeyError, TypeError, ValueError):
+        return ""
+    day = lambda d: f"{d.day} {d.strftime('%b')}"
+    return (f"from {races} race{'s' if races != 1 else ''}, {day(start)}"
+            + ("" if start == end else f" to {day(end)}"))

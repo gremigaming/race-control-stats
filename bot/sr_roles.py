@@ -62,6 +62,11 @@ async def tips_url(name):
     return L.tips_picture(await load(tips, L.TIPS_URL), name)
 
 
+async def tips_span(name):
+    """Which races the tips card covers ("from 40 races, 20 Oct to 4 Dec"), or ""."""
+    return L.tips_span(await load(tips, L.TIPS_URL), name)
+
+
 async def download(url):
     """The bytes at url, or None."""
     try:
@@ -512,8 +517,9 @@ def setup(bot, guild_id):
                     f" See the personal SR page: <{L.personal_url(name)}>" if name else
                     " Pick a name from the list."), ephemeral=True)
             return
+        span = await tips_span(name)
         await interaction.followup.send(
-            f"**{shown}**: driving tips · <{L.personal_url(name)}>",
+            f"**{shown}**: driving tips{' ' + span if span else ''} · <{L.personal_url(name)}>",
             file=discord.File(io.BytesIO(picture), filename="driving-tips.png"))
 
     bot.sr_tree = tree

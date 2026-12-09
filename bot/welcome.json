@@ -1,9 +1,10 @@
 {
+ "_about": "GreMi 2026-12-09: no question in the general welcome (newcomers never answered one). The questions list stays for if it comes back: put {question} in general_one/general_many again.",
  "on": true,
  "wait_minutes": 60,
  "card_text": "Welcome to the paddock, {mention}! 🏁 Pick your games in Channels & Roles and come say hi in <#{general}>.",
- "general_one": "👋 Give a warm welcome to {names}, the newest driver on the GreMi Gang grid! Say hi and {question}",
- "general_many": "👋 Give a warm welcome to {names}, the newest drivers on the GreMi Gang grid! Say hi and {question}",
+ "general_one": "👋 Welcome {names}, the newest driver on the GreMi Gang grid! Race with us? Link your driver name in <#1558730257593409628> for your Safety Rating and stats.",
+ "general_many": "👋 Welcome {names}, the newest drivers on the GreMi Gang grid! Race with us? Link your driver name in <#1558730257593409628> for your Safety Rating and stats.",
  "questions": [
   "tell us your favourite track 🏁",
   "tell us who your favourite F1 driver is 🏎️",
