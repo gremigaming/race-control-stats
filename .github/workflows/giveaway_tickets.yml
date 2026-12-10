@@ -1,0 +1,44 @@
+name: Giveaway tickets
+
+# Staff readout of the giveaway: everyone with points this bar (or signed up),
+# their points, Discord boost, extra tickets from points and total tickets.
+# Reads /giveaway/api/tickets on the staff server with the dock key (made from the
+# Discord bot secret, see giveaway/server.py). The table goes to the run summary.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tickets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ticket list
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from giveaway import engine
+          cfg = engine.load_config()
+          key = engine.derived_key(os.environ["DISCORD_BOT_TOKEN"], "dock")
+          req = urllib.request.Request(cfg["site"] + "/giveaway/api/tickets", headers={"X-Dock-Key": key})
+          d = json.load(urllib.request.urlopen(req, timeout=30))
+          b = d["bar"]
+          lines = [f"## Giveaway bar {b['n']} · level {b['level']} · €{b['euro']} · {b['status']} · {b['points']} / {b['goal']} points",
+                   "", f"Free base tickets now: {d['base_tickets']} · 1 extra ticket per {d['per_ticket']} points (times the boost)", "",
+                   "| Name | Platforms | Points | Boost | Extra tickets | Tickets now | With 1 free ticket | Signed up |",
+                   "|---|---|---:|---:|---:|---:|---:|---|"]
+          for r in d["people"]:
+              lines.append(f"| {r['name']} | {' '.join(r['platforms'])} | {r['points']} | {r['boost']}% | {r['extra']} | {r['tickets']} | {r['with_base']} | {r['signup'] or ''} |")
+          lines += ["", f"{len(d['people'])} people · {sum(r['extra'] for r in d['people'])} extra tickets · "
+                    f"{sum(1 for r in d['people'] if r['extra'] == 0)} with no ticket from points"]
+          out = "\n".join(lines)
+          print(out)
+          print("JSON " + json.dumps(d))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(out + "\n")
+          PY

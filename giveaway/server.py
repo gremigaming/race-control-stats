@@ -281,6 +281,12 @@ class Handler(BaseHTTPRequestHandler):
                 with store.edit() as s:
                     s["sessions"].pop(self.token(), None)
                 return self.redirect("/giveaway", {"Set-Cookie": self.set_cookie(COOKIE, "", 0)})
+            if url.path == "/giveaway/api/tickets":  # staff: every entrant's tickets (dock key)
+                if not DOCK_KEY or not hmac.compare_digest(self.headers.get("X-Dock-Key", ""), DOCK_KEY):
+                    return self.json({"error": "key"}, 403)
+                with store.lock:
+                    data = engine.ticket_list(store.load(), cfg)
+                return self.json(data)
             if url.path == "/healthz":
                 return self.send(200, "ok", "text/plain")
             return self.send(404, "Not found", "text/plain")

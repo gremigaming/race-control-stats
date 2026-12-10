@@ -185,10 +185,36 @@ def boost_of(s, cfg, key):
     return out, min(cfg["boost_cap"], sum(p for _, p in out))
 
 
-def tickets_of(s, cfg, key):
+def extra_tickets(s, cfg, key):
+    """Tickets earned with points this bar: 1 per points_per_ticket, times the boost."""
     pts = points_of(s, key)
     _, pct = boost_of(s, cfg, key)
     return int(math.floor(pts / cfg["points_per_ticket"] * (1 + pct / 100) + 1e-9))
+
+
+def tickets_of(s, cfg, key):
+    """base_tickets (the free ticket every entrant gets) plus the extra tickets
+    from points."""
+    return int(cfg.get("base_tickets", 0)) + extra_tickets(s, cfg, key)
+
+
+def ticket_list(s, cfg):
+    """Staff view: everyone with points this bar or signed up, with their tickets
+    now and with one free base ticket. Shown names only, no ids."""
+    keys = {key_of(s, i) for i in s["points"]} | set(s["signups"])
+    out = []
+    for k in keys:
+        _, pct = boost_of(s, cfg, k)
+        extra = extra_tickets(s, cfg, k)
+        su = s["signups"].get(k)
+        out.append({"name": name_of(s, ids_of(s, k)[0]),
+                    "platforms": sorted({platform(i) for i in ids_of(s, k)}),
+                    "points": int(points_of(s, k)), "boost": pct, "extra": extra,
+                    "tickets": tickets_of(s, cfg, k), "with_base": 1 + extra,
+                    "signup": su["status"] if su else None})
+    out.sort(key=lambda r: (-r["points"], r["name"].lower()))
+    return {"bar": {k: s["bar"][k] for k in ("n", "level", "goal", "euro", "status")} | {"points": int(s["bar"]["points"])},
+            "base_tickets": int(cfg.get("base_tickets", 0)), "per_ticket": cfg["points_per_ticket"], "people": out}
 
 
 # ---------------------------------------------------------------- chat, watch, support

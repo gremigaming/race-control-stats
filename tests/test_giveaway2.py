@@ -214,6 +214,20 @@ class Signup(unittest.TestCase):
         fill_bar(s, 2000)
         self.assertEqual(e.chat(s, CFG, "tw", "1", "a", "!giveaway", 2100), "no_tickets")
 
+    def test_base_ticket(self):
+        s = self.s
+        cfg = dict(CFG, base_tickets=1)
+        e.add_points(s, CFG, "tw:1", "a", 50, "Chat", 1100)
+        e.add_points(s, CFG, "tw:2", "b", 250, "Sub", 1100)
+        self.assertEqual([e.tickets_of(s, cfg, k) for k in ("tw:1", "tw:2", "tw:9")], [1, 3, 1])
+        rows = {r["name"]: r for r in e.ticket_list(s, cfg)["people"]}
+        self.assertEqual((rows["a"]["extra"], rows["a"]["tickets"]), (0, 1))
+        self.assertEqual((rows["b"]["extra"], rows["b"]["with_base"]), (2, 3))
+        fill_bar(s, 2000)
+        e.chat(s, cfg, "tw", "1", "a", "!giveaway", 2100)
+        e.check_result(s, cfg, "tw:1", "tw:1", 1500)
+        self.assertEqual(s["signups"]["tw:1"]["tickets"], 1)  # 50 points is still in with the free ticket
+
     def test_site_signup_any_linked_platform(self):
         s = self.s
         e.add_points(s, CFG, "tw:1", "a", 300, "Sub", 1100)
