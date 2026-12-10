@@ -210,6 +210,8 @@ def ticket_list(s, cfg):
         out.append({"name": name_of(s, ids_of(s, k)[0]),
                     "platforms": sorted({platform(i) for i in ids_of(s, k)}),
                     "points": int(points_of(s, k)), "boost": pct, "extra": extra,
+                    "parts": {w: round(v, 1) for i in ids_of(s, k)
+                              for w, v in s["points"].get(i, {}).get("parts", {}).items()},
                     "tickets": tickets_of(s, cfg, k), "with_base": 1 + extra,
                     "signup": su["status"] if su else None})
     out.sort(key=lambda r: (-r["points"], r["name"].lower()))
