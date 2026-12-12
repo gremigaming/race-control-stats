@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-09",
+  "date": "2026-12-12",
   "already_sent": false,
-  "news": "McLaren filed a right of review against Norris's five-second Abu Dhabi penalty, which cost them P3 in the constructors to Red Bull by one point.",
-  "source": "https://www.racefans.net/2026/12/08/mclaren-requests-review-of-norriss-penalty-which-cost-team-third-in-championship/",
-  "topic": "McLaren are trying to overturn Norris's Abu Dhabi penalty after losing P3 in the constructors to Red Bull by a single point. Ask chat: fair penalty or harsh call, and should a team ever get to reopen a race result after the season is over?",
-  "line_a": "🚨 MCLAREN WANT POINTS BACK?! 😱 ONE POINT DRAMA ⚖️🔥",
-  "line_b": "🎲 RANDOM GRID 😤 ANY GRID SLOT... CLEANER THAN ME? 🧼🏁",
+  "news": "The FIA World Motor Sport Council has officially approved F1's return to 2.1-litre turbo V8 engines with a smaller hybrid boost from 2030.",
+  "source": "https://www.aljazeera.com/sports/2026/12/10/fia-confirms-formula-one-return-of-v8-engines-for-2030",
+  "topic": "It's official: F1 goes back to V8 engines in 2030, with less electric power and sustainable fuel. Ask chat: is this the best news F1 has had in years, or a step backwards? And which engine era sounded the best ever: V10, V8, or today's hybrids?",
+  "line_a": "🔊 V8s ARE BACK?! 😱 F1 JUST CHANGED EVERYTHING 🔥🏎️",
+  "line_b": "🎯 ONE SHOT QUALI 😤 ONE LAP. NO RESETS. CAN YOU? 💥🏁",
   "challenge": ""
 }
