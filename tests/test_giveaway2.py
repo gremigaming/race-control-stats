@@ -110,7 +110,7 @@ class Tickets(unittest.TestCase):
         s["accounts"][acc]["discord"] = {"id": "9", "name": "Apex", "roles": [
             1558583804170600478, 1086959872731512942, 1080809887195467787]}
         self.assertEqual(e.boost_of(s, CFG, acc)[1], 25)
-        self.assertEqual(e.tickets_of(s, CFG, acc), 7)  # 6.35 x 1.25 = 7.9
+        self.assertEqual(e.tickets_of(s, CFG, acc), 8)  # 1 free + 6.35 x 1.25 = 7.9 -> 7
 
     def test_boost_cap(self):
         s = state()
@@ -124,7 +124,7 @@ class Tickets(unittest.TestCase):
         e.add_points(s, CFG, "tt:a", "a.tt", 60, "Chat", 1)
         e.link(s, "tok", "tw:1", "a", 1)
         e.link(s, "tok", "tt:a", "a.tt", 1)
-        self.assertEqual(e.tickets_of(s, CFG, "tw:1"), 2)
+        self.assertEqual(e.tickets_of(s, CFG, "tw:1"), 3)  # 1 free + 2.1
 
 
 class Signup(unittest.TestCase):
@@ -146,7 +146,7 @@ class Signup(unittest.TestCase):
         self.assertEqual((job["job"], job["uid"]), ("tw_follow", "1"))
         e.check_result(s, CFG, job["key"], job["idkey"], 1500)
         self.assertEqual(s["signups"]["tw:1"]["status"], "in")
-        self.assertEqual(e.take(s, "twitch")[0]["text"], "✅ a is in with 3 tickets")
+        self.assertEqual(e.take(s, "twitch")[0]["text"], "✅ a is in with 4 tickets")
 
     def test_twitch_follow_after_bar_filled_refused(self):
         s = self.s
@@ -208,11 +208,21 @@ class Signup(unittest.TestCase):
         e.check_result(s, CFG, "yt:b", "yt:b", "private")
         self.assertEqual(s["signups"]["yt:b"]["status"], "in")
 
-    def test_no_tickets(self):
+    def test_no_tickets_without_free_ticket(self):
         s = self.s
-        e.add_points(s, CFG, "tw:1", "a", 50, "Chat", 1100)
+        cfg = dict(CFG, base_tickets=0)
+        e.add_points(s, cfg, "tw:1", "a", 50, "Chat", 1100)
         fill_bar(s, 2000)
-        self.assertEqual(e.chat(s, CFG, "tw", "1", "a", "!giveaway", 2100), "no_tickets")
+        self.assertEqual(e.chat(s, cfg, "tw", "1", "a", "!giveaway", 2100), "no_tickets")
+
+    def test_bots_and_gremi_get_no_points(self):
+        s = self.s
+        e.watch(s, CFG, [("7", "StreamElements"), ("8", "gremi_gaming"), ("9", "fan")], 60, 1100)
+        self.assertEqual(e.points_of(s, "tw:7"), 0)
+        self.assertEqual(e.points_of(s, "tw:8"), 0)
+        self.assertEqual(e.points_of(s, "tw:9"), CFG["rates"]["watch_per_hour"])
+        fill_bar(s, 2000)
+        self.assertEqual(e.chat(s, CFG, "tw", "8", "GreMi_Gaming", "!giveaway", 2100), "no_points")
 
     def test_base_ticket(self):
         s = self.s

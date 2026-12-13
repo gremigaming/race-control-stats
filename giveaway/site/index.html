@@ -257,7 +257,7 @@ const DEMO_STATE={now:Date.now()/1000,enabled:false,bar:{n:7,level:3,goal:3000,e
  signed_up:0,tickets_in:0,refused:0,wheel:[],draw:null,last:{level:2,euro:12,winner:"drsdaisy",pace:380},live:true,
  tiktok:{likes:5200,like_goal:8000,follows:23,follow_goals_hit:2},
  rates:{sub_tier:{"1000":250,"2000":500,"3000":1250},bit:1,watch_per_hour:25,chat_block:10,twitch_follow:50,tiktok_goal:50},
- boosts:[],boost_cap:50,per_ticket:100};
+ boosts:[],boost_cap:50,per_ticket:100,base_tickets:1};
 const DEMO_WHEEL=[["apexlilly",7],["kerbhopper",18],["slipstreamsam",2],["boxboxbram",5],["turn1tom",4],["pitlanepia",3],["drsdaisy",14],["mediumMila",3],["flatoutfin",6],["tyrewhispr",11],["blueflagbo",2],["rosie_rides",4]].map(w=>({name:w[0],tickets:w[1]}));
 const DEMO_ME={logged_in:true,ids:[{p:"tw",name:"apexlilly"},{p:"tt",name:"apex.lilly"}],discord:{name:"ApexLilly",ping:true},points:635,
  parts:[["Sub, Tier 1","tw",250],["150 bits","tw",150],["Watching","tw",75],["Chat, 30 min","tw",60],["Like goal 4k","tt",50],["Follow goal 20","tt",50]].map(p=>({what:p[0],p:p[1],pts:p[2]})),
@@ -313,15 +313,15 @@ function renderMine(){
   if(!ME.logged_in){$("myCard").innerHTML=`<h3>Your tickets</h3><p class="small" style="margin:8px 0 14px">Log in to see your points from every platform in one place. You don't need to log in to collect points: they're saved under your name in chat.</p><a class="btn" href="#link" style="background:var(--g);color:#05140a">Log in</a>`;return}
   const cols={tw:["#9146ff","#b48bff","#7a3fe0"],tt:["#25f4ee","#ff2b6a"],yt:["#ff0033"]},ci={};
   const parts=ME.parts.map(p=>{const c=cols[p.p]||["#2bd96b"];ci[p.p]=(ci[p.p]||0)+1;return{...p,c:c[(ci[p.p]-1)%c.length]}});
-  const tot=Math.max(1,parts.reduce((a,p)=>a+p.pts,0)),per=S.per_ticket;
+  const tot=Math.max(1,parts.reduce((a,p)=>a+p.pts,0)),per=S.per_ticket,base=S.base_tickets||0;
   const su=ME.signup;
   $("myCard").innerHTML=`<div class="who" style="flex-wrap:wrap;gap:6px">${ME.ids.map(i=>`<span class="chip" style="background:${i.p==="tw"?"#9146ff33":i.p==="tt"?"#25f4ee22":"#ff003322"};color:${i.p==="tw"?"#d6c2ff":i.p==="tt"?"#9ff8f5":"#ffb3c1"}">${PN[i.p]} · ${esc(i.name)}</span>`).join("")}${ME.discord?`<span class="chip">Discord · ${esc(ME.discord.name)}</span>`:""}</div>
    <div style="display:flex;align-items:end;gap:18px;margin-top:18px;flex-wrap:wrap"><div class="big">${ME.tickets}</div><div><h3>ticket${ME.tickets===1?"":"s"} this bar</h3><span class="small">from ${num(ME.points)} points · ${su?su.status==="in"?`you're in the wheel with ${su.tickets}`:su.status==="pending"?"sign-up being checked…":"sign-up refused: "+esc(REASON[su.reason]||su.reason):"the tickets you bring when you sign up"}</span></div></div>
    ${parts.length?`<div class="split">${parts.map(p=>`<i style="width:${p.pts/tot*100}%;background:${p.c}"></i>`).join("")}</div><div class="key">${parts.map(p=>`<span style="--c:${p.c}">${esc(p.what)}</span>`).join("")}</div>`:""}
    <div class="rows" style="margin-top:12px">${parts.map(p=>`<div class="row"><span>${esc(p.what)} <span class="small">· ${PN[p.p]}</span></span><span>${num(p.pts)}</span></div>`).join("")}<div class="row"><span><b>Points this bar</b></span><span>${num(ME.points)}</span></div></div>
-   <div class="math">${num(ME.points)} pts ÷ ${per} = ${(ME.points/per).toFixed(2)} tickets${ME.boost?` × <b>${(1+ME.boost/100).toFixed(2)}</b> Discord boost`:""} = <b>${ME.tickets} ticket${ME.tickets===1?"":"s"}</b></div>
+   <div class="math">${base?`<b>${base}</b> free + `:""}${num(ME.points)} pts ÷ ${per} = ${(ME.points/per).toFixed(2)}${ME.boost?` × <b>${(1+ME.boost/100).toFixed(2)}</b> Discord boost`:""}${base?` → ${ME.tickets-base} extra`:""} = <b>${ME.tickets} ticket${ME.tickets===1?"":"s"}</b></div>
    ${ME.boosts.length?`<div class="boost">${ME.boosts.map(b=>`<span class="chip">${esc(b.label)} +${b.pct}%</span>`).join("")}</div>`:ME.discord?"":`<p class="small">Connect Discord on the Log in tab for a ticket boost from your roles.</p>`}
-   <p class="small" style="margin:12px 0 0">1 ticket per ${per} points, rounded down after the boost. Points start at 0 again on every new bar.</p>`;
+   <p class="small" style="margin:12px 0 0">${base?`Everyone who signs up gets ${base} free ticket${base===1?"":"s"}. On top of that: `:""}1 ticket per ${per} points, rounded down after the boost. Points start at 0 again on every new bar.</p>`;
 }
 
 // ---------------------------------------------------------------- log in

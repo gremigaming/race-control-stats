@@ -3,7 +3,8 @@
 giveaway-wheel/DECISIONS.md).
 
     filling   points come in from Twitch, YouTube and TikTok (by name, no login
-              needed). 1 ticket per 100 points this bar, times the Discord boost.
+              needed). Every entrant gets base_tickets free, plus 1 ticket per
+              100 points this bar, times the Discord boost.
     signup    the bar is full: chats and Discord are told, people sign up with
               !giveaway or on the site until GreMi presses Draw now. Twitch and
               TikTok need a follow from before the bar filled; YouTube needs a
@@ -149,12 +150,18 @@ def key_of(s, idkey):
     return s["index"].get(idkey, idkey)
 
 
+def no_points(s, cfg, idkey):
+    """GreMi and chat bots (config no_points): they never earn points or join."""
+    names = {str(n).lower() for n in cfg.get("no_points", [])}
+    return name_of(s, idkey).lower() in names
+
+
 def add_points(s, cfg, idkey, name, pts, what, t):
     """Points for one identity this bar. Only while the bar fills; the point that
     fills it opens the sign-up. Returns the points that counted."""
     bar = s["bar"]
     remember(s, idkey, name)
-    if pts <= 0 or bar["status"] != "filling":
+    if pts <= 0 or bar["status"] != "filling" or no_points(s, cfg, idkey):
         return 0
     p = s["points"].setdefault(idkey, {"total": 0.0, "parts": {}})
     p["total"] += pts
@@ -387,6 +394,8 @@ def signup(s, cfg, key, t, via=None):
         return "already"
     if su and su["status"] == "pending":
         return "pending"
+    if any(no_points(s, cfg, i) for i in ([via] if via else ids_of(s, key))):
+        return "no_points"
     tickets = tickets_of(s, cfg, key)
     if tickets < 1:
         return "no_tickets"
@@ -680,7 +689,7 @@ def public(s, cfg, t):
         "tiktok": {"likes": s["stream"]["tt_likes"], "like_goal": like_goal(cfg, s["stream"]["tt_like_goal"]),
                    "follows": s["stream"]["tt_follows"], "follow_goals_hit": s["stream"]["tt_follow_goal"]},
         "rates": cfg["rates"], "boosts": cfg["boosts"], "boost_cap": cfg["boost_cap"],
-        "per_ticket": cfg["points_per_ticket"],
+        "per_ticket": cfg["points_per_ticket"], "base_tickets": int(cfg.get("base_tickets", 0)),
     }
 
 
