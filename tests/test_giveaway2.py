@@ -224,6 +224,27 @@ class Signup(unittest.TestCase):
         fill_bar(s, 2000)
         self.assertEqual(e.chat(s, CFG, "tw", "8", "GreMi_Gaming", "!giveaway", 2100), "no_points")
 
+    def test_reopen_on_go_live(self):
+        s = self.s
+        cfg = dict(CFG, base_tickets=1)
+        e.add_points(s, cfg, "tw:1", "a", 50, "Chat", 1100)
+        fill_bar(s, 2000)
+        self.assertEqual(s["bar"]["status"], "signup")
+        e.live(s, cfg, False, 3000)
+        for d in ("twitch", "youtube", "tiktok", "discord"):
+            e.take(s, d)
+        e.live(s, cfg, True, 5000)
+        self.assertEqual(s["bar"]["closes_at"], 5000 + 15 * 60)
+        self.assertIn("15 minutes", e.take(s, "twitch")[0]["text"])
+        e.tick(s, cfg, 5000 + 14 * 60)
+        self.assertFalse(s["bar"]["signup_closed"])
+        e.tick(s, cfg, 5000 + 15 * 60 + 1)
+        self.assertTrue(s["bar"]["signup_closed"])
+        self.assertIn("closed", e.take(s, "twitch")[-1]["text"])
+        self.assertEqual(e.chat(s, cfg, "tw", "2", "b", "!giveaway", 6000), "closed_wait")
+        self.assertEqual(s["bar"]["status"], "signup")  # never an auto-draw
+        self.assertTrue(e.draw_now(s, cfg, 6100))
+
     def test_base_ticket(self):
         s = self.s
         cfg = dict(CFG, base_tickets=1)

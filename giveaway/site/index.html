@@ -288,7 +288,7 @@ function renderBar(){
   $("lvl").textContent="Level "+b.level;$("prize").textContent=`€${b.euro} gift card`;
   $("ptsTxt").textContent=`${num(b.points)} / ${num(b.goal)}`;
   $("togo").textContent=full?"Bar full!":`${num(b.goal-b.points)} to go`;
-  $("barText").textContent=b.status==="filling"?"Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.":b.status==="signup"?"The bar is full! Sign up now (Draw tab or !giveaway in chat). Sign-up stays open until GreMi presses Draw.":"GreMi is drawing the winner now.";
+  $("barText").textContent=b.status==="filling"?"Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.":b.status==="signup"?(b.signup_closed?"Sign-up is closed. GreMi draws the winner soon!":b.closes_at?`The giveaway is open! Sign up now (Draw tab or !giveaway in chat). Sign-up closes at ${new Date(b.closes_at*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`:"The bar is full! Sign up now (Draw tab or !giveaway in chat). Sign-up stays open until GreMi presses Draw."):"GreMi is drawing the winner now.";
   const on=Math.round(Math.min(1,b.points/b.goal)*20);
   $("leds").innerHTML=Array.from({length:20},(_,i)=>`<i class="${i<on?"on":""}" style="--c:${REV(i)}"></i>`).join("");
   const faster=S.pace&&S.prev_pace?S.pace>=S.prev_pace:null;
@@ -403,11 +403,12 @@ function renderDraw(){
      <p class="small" style="margin-top:14px">The bar is at ${num(b.points)} of ${num(b.goal)} points.</p>`;
   }else if(b.status==="signup"){
     const su=ME.signup;
-    const btn=!ME.logged_in?`<a class="btn" href="#link" style="background:var(--g);color:#05140a;width:100%">Log in to join</a>`:
+    const closed=!!b.signup_closed,until=closed?"Closed":b.closes_at?"Until "+new Date(b.closes_at*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"Until the draw";
+    const btn=closed?`<button disabled style="width:100%">Sign-up closed · draw soon</button>`:!ME.logged_in?`<a class="btn" href="#link" style="background:var(--g);color:#05140a;width:100%">Log in to join</a>`:
       su&&su.status==="in"?`<button disabled style="width:100%">You're in with ${su.tickets} ticket${su.tickets===1?"":"s"}</button>`:
       su&&su.status==="pending"?`<button disabled style="width:100%">Checking…</button>`:
       ME.tickets<1?`<button disabled style="width:100%">No tickets this bar</button>`:`<button id="joinB" style="width:100%">Join with my ${ME.tickets} ticket${ME.tickets===1?"":"s"}</button>`;
-    h=`<div class="card" style="border-color:#2bd96b55;background:#2bd96b0d"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><span class="small">Sign-up open</span><div style="font-size:34px;font-weight:700;color:var(--g);text-shadow:0 0 14px #2bd96b88;line-height:1">Until the draw</div></div><div style="text-align:right"><span class="small">Level ${b.level}</span><div style="font-size:24px;font-weight:700">€${b.euro} gift card</div></div></div>
+    h=`<div class="card" style="border-color:#2bd96b55;background:#2bd96b0d"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><span class="small">Sign-up open</span><div style="font-size:34px;font-weight:700;color:var(--g);text-shadow:0 0 14px #2bd96b88;line-height:1">${until}</div></div><div style="text-align:right"><span class="small">Level ${b.level}</span><div style="font-size:24px;font-weight:700">€${b.euro} gift card</div></div></div>
      <div style="margin-top:14px">${btn}</div><p class="msg ${su&&su.status==="refused"?"bad":""}" id="joinMsg">${su&&su.status==="refused"?"Sorry, "+esc(REASON[su.reason]||su.reason):""}</p>
      <p class="small" style="margin:10px 0 0">Or type <b style="color:var(--ink)">!giveaway</b> in Twitch, YouTube or TikTok chat. ${S.signed_up} signed up so far.</p></div>
      <p class="small" style="margin-top:14px">Win, and you have 30 seconds to type anything in the chat of a platform you're signed up with.</p>`;

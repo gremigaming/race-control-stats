@@ -133,7 +133,11 @@ function show() {
   } else if (d && d.status === "claimed" && now - d.spin_at < 300) {
     label = `Winner · <em>€${S.last ? S.last.euro : b.euro}</em> gift card`; big = d.name; who = "GG! Next bar is on"; pct = 100; icon = "🏆"; win = true;
   } else if (b.status === "signup") {
-    label = `Bar full · Level ${b.level} <em>€${b.euro}</em>`; big = "Sign up now"; who = `!giveaway · ${S.signed_up} in`; pct = 100;
+    const left = b.closes_at && !b.signup_closed ? Math.max(0, b.closes_at - now) : null;
+    const mmss = left === null ? "" : ` · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")} left`;
+    label = `Bar full · Level ${b.level} <em>€${b.euro}</em>`;
+    if (b.signup_closed) { big = "Drawing soon"; who = `sign-up closed · ${S.signed_up} in`; pct = 100; }
+    else { big = "Sign up now"; who = `!giveaway · ${S.signed_up} in${mmss}`; pct = left === null ? 100 : left / 900 * 100; }
   } else {
     const f = S.feed[0];
     label = f ? `<span class="lg ${f.p}">${SV[f.p] || ""}</span>${esc(f.what)} <em>+${num(f.pts)}</em>` : `Giveaway · Level ${b.level} <em>€${b.euro}</em>`;

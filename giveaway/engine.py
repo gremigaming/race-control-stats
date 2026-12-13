@@ -344,11 +344,36 @@ def live(s, cfg, is_live, t):
     st = s["stream"]
     if is_live and not st["live"]:
         s["stream"] = fresh_stream(st["n"] + 1, True, t)
+        reopen(s, cfg, t)
     elif not is_live and st["live"]:
         st["live"] = False
 
 
 # ---------------------------------------------------------------- sign-up
+
+def reopen(s, cfg, t):
+    """GreMi 13 Dec: a bar still in sign-up when a new stream starts gets a
+    reopen_minutes sign-up window, then sign-up closes and GreMi draws."""
+    bar, mins = s["bar"], int(cfg.get("reopen_minutes", 0))
+    if bar["status"] != "signup" or mins <= 0:
+        return
+    bar.update(closes_at=t + mins * 60, signup_closed=False, reminded=True)
+    refresh_tickets(s, cfg)
+    v = {"euro": bar["euro"], "level": bar["level"], "mins": mins}
+    say_chats(s, {"twitch": fill(cfg, "reopen", **v), "youtube": fill(cfg, "reopen", **v),
+                  "tiktok": fill(cfg, "reopen", **v), "discord": fill(cfg, "reopen_discord", **v)})
+
+
+def refresh_tickets(s, cfg):
+    """Signed-up people's tickets with the current rules (e.g. a new base ticket)."""
+    for su in s["signups"].values():
+        if su["status"] in ("in", "pending"):
+            su["tickets"] = tickets_of(s, cfg, su["key"])
+
+
+def signup_closed(s):
+    return s["bar"]["status"] == "signup" and bool(s["bar"].get("signup_closed"))
+
 
 def open_signup(s, cfg, t):
     bar = s["bar"]
@@ -370,6 +395,7 @@ def signup_chat(s, cfg, plat, idkey, t):
             "not_open": fill(cfg, "not_open", name=name, points=int(s["bar"]["points"]),
                              goal=s["bar"]["goal"]),
             "closed": fill(cfg, "closed", name=name),
+            "closed_wait": fill(cfg, "closed_wait", name=name),
             "no_tickets": fill(cfg, "no_tickets", name=name, per=cfg["points_per_ticket"]),
             "late_follow": fill(cfg, "late_follow", name=name),
             "yt_not_chatted": fill(cfg, "yt_not_chatted", name=name),
@@ -389,6 +415,8 @@ def signup(s, cfg, key, t, via=None):
         return "not_open"
     if bar["status"] != "signup":
         return "closed"
+    if signup_closed(s):
+        return "closed_wait"
     su = s["signups"].get(key)
     if su and su["status"] == "in":
         return "already"
@@ -498,6 +526,7 @@ def draw_now(s, cfg, t, rng=random):
     if bar["status"] != "signup":
         return False
     bar["status"] = "drawing"
+    refresh_tickets(s, cfg)
     for su in s["signups"].values():
         if su["status"] == "pending":
             su["status"], su["reason"] = "refused", "too_late"
@@ -541,6 +570,14 @@ def tick(s, cfg, t):
     st["tick"] = t
     if st["live"] and bar["status"] == "filling":
         bar["live_secs"] += dt
+    if (bar["status"] == "signup" and bar.get("closes_at") and not bar.get("signup_closed")
+            and t >= bar["closes_at"]):
+        bar["signup_closed"] = True
+        for su in s["signups"].values():
+            if su["status"] == "pending":
+                su["status"], su["reason"] = "refused", "too_late"
+        text = fill(cfg, "signup_closed", euro=bar["euro"], count=len(entries(s)))
+        say_chats(s, {c: text for c in ("twitch", "youtube", "tiktok", "discord")})
     if (bar["status"] == "signup" and not bar["reminded"]
             and t - bar["full_at"] >= cfg["reminder_after_minutes"] * 60):
         bar["reminded"] = True
@@ -673,7 +710,8 @@ def public(s, cfg, t):
     p = pace(bar)
     return {
         "now": t, "enabled": bool(cfg.get("enabled")),
-        "bar": {k: bar[k] for k in ("n", "level", "goal", "euro", "status", "full_at")} | {"points": int(bar["points"])},
+        "bar": {k: bar[k] for k in ("n", "level", "goal", "euro", "status", "full_at")} | {"points": int(bar["points"]),
+            "closes_at": bar.get("closes_at"), "signup_closed": bool(bar.get("signup_closed"))},
         "pace": round(p) if p else None, "prev_pace": round(s["prev_pace"]) if s["prev_pace"] else None,
         "next_if_faster": level_info(cfg, bar["level"] + 1), "next_if_slower": level_info(cfg, bar["level"] - 1),
         "ladder": ladder(cfg), "people": len({key_of(s, i) for i in s["points"]}),
