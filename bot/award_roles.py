@@ -1,14 +1,15 @@
 """The five award roles and the VIP role (GreMi 2026-10-13).
 
-Award roles: race-stats ranks the drivers over the last 5 finished streams
+Award roles: race-stats ranks the drivers over this month's finished streams (GreMi
+2026-12-09; before that the last 5 streams)
 (league/awards.json, scripts/awards.py there). Each role goes to the best
 driver who has linked their Discord (bot/links.py), never GreMi (then the next
 one). GreMi 2026-11-12 (members: "it changes when there is no stream"): roles
 move only when a new finished stream enters awards.json's "streams" list, never
 on a timer or mid-stream, and a tie keeps the current holder. GreMi 2026-12-08:
 each role moves at most once per stream (the stream's id must be newer than
-the last one applied), only to a driver who raced in that stream, and a driver
-gets one award at a time (the next best driver gets the others). Between streams a
+the last one applied) and only to a driver who raced in that stream. GreMi
+2026-12-09: a driver can hold several awards. Between streams a
 holder is only replaced when they leave the server. Race Control says each
 change in F1-CHAT (old ➜ new); that line is kept in the state file until it is
 really posted, so a restart can't lose it. The roles
@@ -45,11 +46,10 @@ AWARDS = {  # key in awards.json -> role id
 log = logging.getLogger("race_control.awards")
 
 
-def choose(state, ranking, linked, present, owner_id, new_stream, taken=()):
+def choose(state, ranking, linked, present, owner_id, new_stream):
     """The holder of one award: (uid, row) or (None, None).
     state: {"uid", ...} or {}; ranking: best first; linked: {driver lower: uid};
-    present: uids on the server; new_stream: a finished stream was added since the last pick;
-    taken: uids that already got another award at this stream (one award each).
+    present: uids on the server; new_stream: a finished stream was added since the last pick.
     GreMi 2026-12-08: a role only moves to a driver who raced in the newest stream
     (row "last"; rows without it, from an older awards.json, all count)."""
     holder = state.get("uid")
@@ -58,14 +58,14 @@ def choose(state, ranking, linked, present, owner_id, new_stream, taken=()):
     best = None
     for i, row in enumerate(ranking):
         uid = linked.get(row["name"].lower())
-        if uid and uid != owner_id and uid in present and uid not in taken and row.get("last", True):
+        if uid and uid != owner_id and uid in present and row.get("last", True):
             best = (uid, row, i)
             break
     hrow = next(((r, i) for i, r in enumerate(ranking) if linked.get(r["name"].lower()) == holder),
                 (None, None)) if holder else (None, None)
     if holder and (not new_stream or best is None):
         return holder, hrow[0]
-    if holder and holder not in taken:
+    if holder:
         row, i = hrow
         tied = row is not None and "value" in row and row["value"] == best[1].get("value")
         if best[0] == holder or tied or (i is not None and i < best[2]):
@@ -132,17 +132,15 @@ async def sync_awards(guild, owner_id, state):
         state.pop("applied", None)
         save_state(state)
     new_stream = newer(ids, state)
-    taken = set()  # one award per driver at each stream
     try:
         for key, role_id in AWARDS.items():
             role = guild.get_role(role_id)
             if role is None:
                 continue
             old = state.get(key, {})
-            uid, row = choose(old, data["awards"].get(key, []), linked, present, owner_id, new_stream, taken)
+            uid, row = choose(old, data["awards"].get(key, []), linked, present, owner_id, new_stream)
             if uid is None:
                 continue
-            taken.add(uid)
             if uid != old.get("uid"):
                 # The F1-CHAT line is saved together with the new holder, so a restart or a
                 # failed send never loses it: announce() retries until it is posted.
@@ -158,7 +156,7 @@ async def sync_awards(guild, owner_id, state):
                 if m.id != uid:
                     await m.remove_roles(role, reason="Award role moved to the best driver")
             if member and role not in member.roles:
-                await member.add_roles(role, reason="Best over the last 5 streams")
+                await member.add_roles(role, reason="Best this month")
         if new_stream:
             state["last_stream"] = ids[-1]
             save_state(state)
@@ -178,7 +176,7 @@ async def announce(guild, state, discord):
         return
     channel = guild.get_channel(F1_CHAT_ID) or await guild.fetch_channel(F1_CHAT_ID)
     winners = {p["uid"] for p in pending}
-    await channel.send("\n".join(p["text"] for p in pending) + "\n-# Over the last 5 streams, "
+    await channel.send("\n".join(p["text"] for p in pending) + "\n-# Best driver this month, "
                        "updated after each stream. Link your driver name in "
                        "<#1558730257593409628> to compete.",
                        allowed_mentions=discord.AllowedMentions(users=[
