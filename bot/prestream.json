@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-13",
+  "date": "2026-12-16",
   "already_sent": false,
-  "news": "The FIA rejected McLaren's bid to overturn Lando Norris's Abu Dhabi penalty, so Red Bull keeps P3 in the constructors' by a single point (485 to 484).",
-  "source": "https://www.motorsportweek.com/2026/12/12/mclaren-responds-to-fia-rejection-of-f1-right-to-review/",
-  "topic": "One five-second penalty decided P3 in the constructors' by a single point, and the FIA says the case is closed. Ask chat: was the Norris penalty fair, or did McLaren get robbed? And should one steward call ever be allowed to decide a whole championship position?",
-  "line_a": "🚨 ONE POINT?! 😱 McLAREN JUST LOST IT ALL 💸🔥",
-  "line_b": "🧼 CLEAN DRIVERS ONLY 😇 CLEANER THAN ME? 🏁🔥",
+  "news": "Fred Vasseur has quit as Ferrari team principal with immediate effect after a season of Hamilton and Leclerc clashes, and Hamilton has already posted a tribute to him.",
+  "source": "https://skysports.com/f1/news/13624093/lewis-hamilton-releases-statement-following-fred-vasseurs-departure-as-ferrari-team-principal",
+  "topic": "Ferrari is boss-less: Vasseur walked out 'for personal reasons' and CEO Vigna is running the team until a new principal arrives before 2027. Ask chat: did Vasseur jump or was he pushed? And who should Ferrari hire next, Christian Horner or someone nobody sees coming?",
+  "line_a": "🚨 FERRARI BOSS QUITS?! 😱 WHO TAKES OVER? 🔴🔥",
+  "line_b": "🎲 RANDOM GRID 🔀 CAN YOU STAY CLEAN? 😇🏁",
   "challenge": ""
 }
