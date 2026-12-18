@@ -1,4 +1,4 @@
-Updated 2026-12-17 (Jolpica F1 API). Today is Thursday 17 Dec 2026.
+Updated 2026-12-18 (Jolpica F1 API). Today is Friday 18 Dec 2026.
 F1 latest: Abu Dhabi GP, 6 Dec 2026 (round 23). Verstappen won, Piastri 2nd, Antonelli 3rd (pole Hadjar).
 Before: Qatar GP, 29 Nov. Antonelli won, Russell 2nd, Piastri 3rd (pole Russell).
 2026 champion: Andrea Kimi Antonelli. Final standings: Antonelli 442, Verstappen 341, Russell 294, Norris 284.
