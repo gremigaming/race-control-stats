@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-16",
+  "date": "2026-12-18",
   "already_sent": false,
-  "news": "Fred Vasseur has quit as Ferrari team principal with immediate effect after a season of Hamilton and Leclerc clashes, and Hamilton has already posted a tribute to him.",
-  "source": "https://skysports.com/f1/news/13624093/lewis-hamilton-releases-statement-following-fred-vasseurs-departure-as-ferrari-team-principal",
-  "topic": "Ferrari is boss-less: Vasseur walked out 'for personal reasons' and CEO Vigna is running the team until a new principal arrives before 2027. Ask chat: did Vasseur jump or was he pushed? And who should Ferrari hire next, Christian Horner or someone nobody sees coming?",
-  "line_a": "🚨 FERRARI BOSS QUITS?! 😱 WHO TAKES OVER? 🔴🔥",
-  "line_b": "🎲 RANDOM GRID 🔀 CAN YOU STAY CLEAN? 😇🏁",
+  "news": "Ferrari has confirmed head of track engineering Matteo Togninalli is leaving, days after Fred Vasseur quit, amid reports of clashes with Lewis Hamilton.",
+  "source": "https://gpblog.com/en/breaking-news/new-ferrari-key-figure-parts-ways-with-the-team-after-vasseurs-exit",
+  "topic": "Ferrari exodus: first Vasseur, now Hamilton's track engineering chief Togninalli is out after reported disagreements with Hamilton. Ask chat: is Lewis cleaning house to build his own Ferrari, or is he the problem? Would you back Hamilton or the engineers?",
+  "line_a": "🚨 FERRARI LOSES ANOTHER BOSS?! 😱 HAMILTON BLAMED? 🔴🔥",
+  "line_b": "🎯 ONE SHOT QUALI 😤 ONE LAP. NO RETRIES. READY? 🏁⏱️",
   "challenge": ""
 }
