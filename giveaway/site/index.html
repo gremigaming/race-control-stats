@@ -148,7 +148,7 @@ footer a{color:var(--dim)}
   <div class="dash">
     <div class="dtop">
       <div><span class="lvl" id="lvl">Level 1</span><div class="prize" id="prize">€10 gift card</div><div class="small" style="margin-top:6px" id="barText">Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.</div></div>
-      <div class="pts"><span class="small">Community points</span><b id="ptsTxt">0 / 2,000</b><span class="small" id="togo"></span></div>
+      <div class="pts"><span class="small">Community points</span><b id="ptsTxt">0 / 5,000</b><span class="small" id="togo"></span></div>
     </div>
     <div class="leds" id="leds"></div>
     <div class="dstats">
@@ -251,7 +251,7 @@ const authUrl=w=>API+"/giveaway/auth/"+w+(API?"?front=1"+(LOGIN?"&t="+encodeURIC
 // ---------------------------------------------------------------- sample data (preview)
 const DEMO_STATE={now:Date.now()/1000,enabled:false,bar:{n:7,level:3,goal:3000,euro:14,status:"filling",points:2140,full_at:null},pace:412,prev_pace:380,
  next_if_faster:{level:4,goal:3500,euro:16},next_if_slower:{level:2,goal:2500,euro:12},people:47,
- ladder:Array.from({length:11},(_,i)=>({level:i+1,goal:2000+500*i,euro:10+2*i})),
+ ladder:Array.from({length:11},(_,i)=>({level:i+1,goal:5000+1000*i,euro:10+2*i})),
  feed:[["tw","kerbhopper","Sub, Tier 1",250],["tt","rosie_rides","Like goal 4k",50],["tw","turn1tom","120 bits",120],["yt","slipstreamsam","Chat, 30 min",10],["tw","apexlilly","Watching",25],["tt","apex.lilly","Follow goal 20",50],["tw","pitlanepia","Followed",50]].map(f=>({p:f[0],name:f[1],what:f[2],pts:f[3]})),
  board:[["kerbhopper",18],["drsdaisy",14],["tyrewhispr",11],["apexlilly",7],["flatoutfin",6],["turn1tom",4]].map(b=>({name:b[0],tickets:b[1]})),
  signed_up:0,tickets_in:0,refused:0,wheel:[],draw:null,last:{level:2,euro:12,winner:"drsdaisy",pace:380},live:true,
