@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-18",
+  "date": "2026-12-20",
   "already_sent": false,
-  "news": "Ferrari has confirmed head of track engineering Matteo Togninalli is leaving, days after Fred Vasseur quit, amid reports of clashes with Lewis Hamilton.",
-  "source": "https://gpblog.com/en/breaking-news/new-ferrari-key-figure-parts-ways-with-the-team-after-vasseurs-exit",
-  "topic": "Ferrari exodus: first Vasseur, now Hamilton's track engineering chief Togninalli is out after reported disagreements with Hamilton. Ask chat: is Lewis cleaning house to build his own Ferrari, or is he the problem? Would you back Hamilton or the engineers?",
-  "line_a": "🚨 FERRARI LOSES ANOTHER BOSS?! 😱 HAMILTON BLAMED? 🔴🔥",
-  "line_b": "🎯 ONE SHOT QUALI 😤 ONE LAP. NO RETRIES. READY? 🏁⏱️",
+  "news": "Christian Horner is reportedly under consideration to replace Fred Vasseur as Ferrari team principal, despite his rocky history with Lewis Hamilton.",
+  "source": "https://www.motorsportweek.com/2026/12/19/christian-horner-under-consideration-ferrari-team-principal-reports/",
+  "topic": "Horner to Ferrari? Reports say Christian Horner is a candidate to replace Vasseur, with Ferrari's bosses split and Hamilton's history with him a big question mark. Ask chat: would Horner fix Ferrari or blow it up, and can Lewis and Christian really work together in red?",
+  "line_a": "🚨 HORNER TO FERRARI?! 😱 HAMILTON + HORNER AGAIN? 🔴🔥",
+  "line_b": "🧼 50+ SR ONLY 😤 CLEANER THAN ME? PROVE IT 🏁✨",
   "challenge": ""
 }
