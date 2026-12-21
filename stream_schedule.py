@@ -17,6 +17,11 @@
    the stream). It comes out the day after the stream at 18:00 Amsterdam, or
    at the post_at of its "youtube-highlight-<stream date>" entry in
    bot/scheduled_posts.json once that is planned.
+5. Change announcements (GreMi 2026-12-21): when a posted week changes (a
+   stream added, moved, renamed or cancelled), a short "Schedule update" note
+   with the changes pings Notify Me under the picture. The week's streams are
+   kept in the picture's alt text, so the next run can see what changed.
+   Notes are removed when the next week's picture goes up.
 
 Called by update_stats.main() every run.
 """
@@ -36,6 +41,10 @@ ASK_FROM_HOUR = 9  # Amsterdam time: the approval DM never goes out at night
 CHANNEL_NAME = "GreMi_Gaming"
 FILE_PREFIX = "stream-schedule-"
 HEADER = "**\U0001F4C5  STREAM SCHEDULE  ·  {week}**"
+NOTE_HEADER = "\U0001F504 **Schedule update**"
+STATE_HEADER = "Stream schedule:"
+STATE_FORMAT = "%a %d %b %H:%M"
+TITLE_CUT = 50
 DEFAULT_LENGTH = datetime.timedelta(hours=2)
 WINDOW = datetime.timedelta(days=7)
 HIGHLIGHT_AFTER_DAYS = 1  # highlight video the day after the stream ...
@@ -312,6 +321,77 @@ def ask_approval(stats, channel, outdated, approve_name, picture, week):
     print("waiting:   stream schedule sent to GreMi for approval")
 
 
+# ---------------------------------------------------------------- changes
+
+def week_state(segments):
+    """The week's streams as the picture's alt text: one "Tue 22 Dec 15:00 |
+    title" line each, cancelled ones left out."""
+    lines = [f"{s['start'].astimezone(TZ).strftime(STATE_FORMAT)} | {s['title'][:TITLE_CUT]}"
+             for s in sorted(segments, key=lambda s: s["start"]) if not s["cancelled"]]
+    return "\n".join([STATE_HEADER] + (lines or ["no streams"]))[:1024]
+
+
+def read_state(text, monday):
+    """[(start, title)] from week_state's text, or None if it isn't one."""
+    lines = (text or "").split("\n")
+    if not lines or lines[0] != STATE_HEADER:
+        return None
+    out = []
+    for line in lines[1:]:
+        when, _, title = line.partition(" | ")
+        try:
+            t = datetime.datetime.strptime(f"{monday.year} {when}", "%Y " + STATE_FORMAT)
+        except ValueError:
+            continue
+        if t.date() < monday - datetime.timedelta(days=1):  # week over new year
+            t = t.replace(year=t.year + 1)
+        out.append((t.replace(tzinfo=TZ), title))
+    return out
+
+
+def changes(old, new, now):
+    """Lines for the update note: what happened to the upcoming streams."""
+    def when(t):
+        return t.astimezone(TZ).strftime("%a %d %b %H:%M")
+    new_now = [(t, title) for t, title in new if t > now]
+    gone = [x for x in old if x[0] > now and x not in new_now]
+    came = [x for x in new_now if x not in old]
+    out = []
+    for t, title in list(gone):  # same title, other time: moved
+        to = next((x for x in came if x[1] == title), None)
+        if to:
+            gone.remove((t, title))
+            came.remove(to)
+            out.append((to[0], f"\U0001F552 **{title}** moved: {when(t)} \u2192 {when(to[0])}"))
+    for t, title in list(gone):  # same time, other title: renamed
+        to = next((x for x in came if x[0] == t), None)
+        if to:
+            gone.remove((t, title))
+            came.remove(to)
+            out.append((t, f"\u270F\uFE0F {when(t)}: now **{to[1]}**"))
+    out += [(t, f"\u274C {when(t)} **{title}** cancelled") for t, title in gone]
+    out += [(t, f"\u2795 {when(t)} **{title}** added") for t, title in came]
+    return [line for _, line in sorted(out, key=lambda x: x[0])]
+
+
+def announce(stats, lines, now):
+    text = "\n".join([NOTE_HEADER] + lines)
+    text += f"\n-# Times in {tz_label(now)} · events are updated too"
+    message = {"content": text, "allowed_mentions": {"parse": []}}
+    if NOTIFY_ROLE_ID:
+        message["content"] += f"\n<@&{NOTIFY_ROLE_ID}>"
+        message["allowed_mentions"] = {"roles": [NOTIFY_ROLE_ID]}
+    stats.discord("POST", f"/channels/{SCHEDULE_CHANNEL_ID}/messages", message)
+    print(f"announced: stream schedule change ({len(lines)})")
+
+
+def find_notes(stats):
+    me = stats.discord("GET", "/users/@me")["id"]
+    msgs = stats.discord("GET", f"/channels/{SCHEDULE_CHANNEL_ID}/messages?limit=50")
+    return [m for m in msgs if m["author"]["id"] == me
+            and (m.get("content") or "").startswith(NOTE_HEADER)]
+
+
 def find_posts(stats):
     """Race Control's schedule posts in the channel, newest first."""
     me = stats.discord("GET", "/users/@me")["id"]
@@ -328,6 +408,7 @@ def update_picture(stats, segments, vacation, now, videos=()):
     today = now.astimezone(TZ).date()
     week = week_label(monday)
     days = week_days(monday, segments, vacation, videos)
+    state = week_state(segments)
     name = f"{FILE_PREFIX}{monday.isoformat()}-{fingerprint(days, today)}.png"
     posts = find_posts(stats)
     this_week = next((m for m in posts if any(
@@ -354,7 +435,8 @@ def update_picture(stats, segments, vacation, now, videos=()):
     picture = schedule_image.render(days, today, tz_label(now), CHANNEL_NAME, week)
     content = HEADER.format(week=week.upper())
     content += f"\n-# Times in {tz_label(now)} · updates automatically from Twitch"
-    message = {"content": content, "attachments": [{"id": 0, "filename": name}],
+    message = {"content": content,
+               "attachments": [{"id": 0, "filename": name, "description": state}],
                "allowed_mentions": {"parse": []}}
     if this_week:
         message["content"] = this_week["content"]  # keep the ping line as it was
@@ -363,6 +445,11 @@ def update_picture(stats, segments, vacation, now, videos=()):
                            message, [(name, picture)])
         print("updated:   stream schedule picture")
         delete_old(stats, posts, this_week)
+        old = read_state(this_week["attachments"][0].get("description"), monday)
+        if old is not None:  # pictures from before 21 Dec 2026 have no state yet
+            lines = changes(old, read_state(state, monday), now)
+            if lines:
+                announce(stats, lines, now)
         return
     if new_week:  # a new week, and not the very first post
         message["content"] += f"\n<@&{NOTIFY_ROLE_ID}>"
@@ -371,6 +458,9 @@ def update_picture(stats, segments, vacation, now, videos=()):
                              message, [(name, picture)])
     print(f"posted:    stream schedule picture {msg.get('id')}")
     delete_old(stats, posts, msg)
+    for note in find_notes(stats):  # last week's update notes
+        stats.discord("DELETE", f"/channels/{SCHEDULE_CHANNEL_ID}/messages/{note['id']}")
+        print(f"deleted:   old schedule update note {note['id']}")
 
 
 def delete_old(stats, posts, keep):

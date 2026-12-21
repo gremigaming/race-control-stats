@@ -299,5 +299,99 @@ class Approval(unittest.TestCase):
         self.assertEqual(sent[0][:2], ("PATCH", "/channels/55/messages/4"))
 
 
+class Changes(unittest.TestCase):
+    MONDAY = datetime.date(2026, 10, 5)
+
+    def state(self, *segs):
+        return ss.read_state(ss.week_state(list(segs)), self.MONDAY)
+
+    def test_state_round_trips_and_skips_cancelled(self):
+        a, b = seg("a", 7, 17), seg("b", 9, 13, cancelled=True)
+        self.assertEqual(self.state(a, b), [(a["start"], a["title"])])
+        self.assertIsNone(ss.read_state("a picture", self.MONDAY))
+        self.assertEqual(self.state(), [])
+
+    def test_state_over_new_year(self):
+        start = datetime.datetime(2027, 1, 2, 14, tzinfo=UTC)
+        s = {"start": start, "title": "New year race", "cancelled": False}
+        got = ss.read_state(ss.week_state([s]), datetime.date(2026, 12, 28))
+        self.assertEqual(got, [(start, "New year race")])
+
+    def test_no_change_no_lines(self):
+        a = seg("a", 7, 17)
+        self.assertEqual(ss.changes(self.state(a), self.state(a), NOW), [])
+
+    def test_moved_renamed_cancelled_added(self):
+        old = self.state(seg("a", 8, 15, "Race A"), seg("b", 9, 15, "Race B"),
+                         seg("c", 10, 15, "Race C"))
+        new = self.state(seg("a", 8, 18, "Race A"), seg("b", 9, 15, "Race B2"),
+                         seg("d", 11, 15, "Race D"))
+        lines = ss.changes(old, new, NOW)
+        self.assertEqual(len(lines), 4)
+        self.assertIn("moved", lines[0])
+        self.assertIn("now **Race B2**", lines[1])
+        self.assertIn("**Race C** cancelled", lines[2])
+        self.assertIn("**Race D** added", lines[3])
+
+    def test_past_streams_are_ignored(self):
+        old = self.state(seg("a", 6, 15, "Done"))  # Tuesday, before NOW
+        self.assertEqual(ss.changes(old, self.state(), NOW), [])
+
+
+class ChangeNote(unittest.TestCase):
+    def run_update(self, post, segments):
+        stats = FakeStats([post])
+        sent = []
+        with mock.patch.object(ss, "SCHEDULE_CHANNEL_ID", "55"), \
+                mock.patch.object(ss, "NOTIFY_ROLE_ID", "77"), \
+                mock.patch("socials_board.send",
+                           side_effect=lambda st, m, p, msg, files: sent.append((m, p, msg)) or {"id": "1"}), \
+                mock.patch.object(stats, "discord", wraps=stats.discord) as d, \
+                contextlib.redirect_stdout(io.StringIO()):
+            ss.update_picture(stats, segments, None, NOW)
+        notes = [c.args[2] for c in d.call_args_list
+                 if c.args[:2] == ("POST", "/channels/55/messages")]
+        return sent, notes
+
+    def post(self, description):
+        return {"id": "4", "author": {"id": ME}, "content": "kept",
+                "attachments": [{"filename": "stream-schedule-2026-10-05-old.png",
+                                 "description": description}]}
+
+    def test_change_posts_note_with_ping(self):
+        before = ss.week_state([seg("a", 8, 15, "Race A")])
+        sent, notes = self.run_update(self.post(before), [seg("a", 9, 15, "Race A")])
+        self.assertEqual(sent[0][0], "PATCH")
+        self.assertEqual(sent[0][2]["attachments"][0]["description"],
+                         ss.week_state([seg("a", 9, 15, "Race A")]))
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(notes[0]["content"].startswith(ss.NOTE_HEADER))
+        self.assertIn("moved", notes[0]["content"])
+        self.assertIn("<@&77>", notes[0]["content"])
+
+    def test_same_streams_no_note(self):
+        before = ss.week_state([seg("a", 8, 15, "Race A")])
+        sent, notes = self.run_update(self.post(before), [seg("a", 8, 15, "Race A")])
+        self.assertEqual(sent[0][0], "PATCH")  # the picture changed (old name)
+        self.assertEqual(notes, [])
+
+    def test_old_picture_without_state_no_note(self):
+        _, notes = self.run_update(self.post(None), [seg("a", 9, 15)])
+        self.assertEqual(notes, [])
+
+    def test_new_week_deletes_old_notes(self):
+        old = {"id": "3", "author": {"id": ME}, "content": "x",
+               "attachments": [{"filename": "stream-schedule-2026-09-28-abc.png"}]}
+        note = {"id": "6", "author": {"id": ME}, "content": ss.NOTE_HEADER + "\nx",
+                "attachments": []}
+        stats = FakeStats([old, note])
+        with mock.patch.object(ss, "SCHEDULE_CHANNEL_ID", "55"), \
+                mock.patch.object(ss, "NOTIFY_ROLE_ID", "77"), \
+                mock.patch("socials_board.send", return_value={"id": "1"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ss.update_picture(stats, [seg("a", 7, 17)], None, NOW)
+        self.assertIn(("DELETE", "/channels/55/messages/6"), stats.calls)
+
+
 if __name__ == "__main__":
     unittest.main()
