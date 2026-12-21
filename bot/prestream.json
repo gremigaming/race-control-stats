@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-20",
+  "date": "2026-12-21",
   "already_sent": false,
-  "news": "Christian Horner is reportedly under consideration to replace Fred Vasseur as Ferrari team principal, despite his rocky history with Lewis Hamilton.",
-  "source": "https://www.motorsportweek.com/2026/12/19/christian-horner-under-consideration-ferrari-team-principal-reports/",
-  "topic": "Horner to Ferrari? Reports say Christian Horner is a candidate to replace Vasseur, with Ferrari's bosses split and Hamilton's history with him a big question mark. Ask chat: would Horner fix Ferrari or blow it up, and can Lewis and Christian really work together in red?",
-  "line_a": "🚨 HORNER TO FERRARI?! 😱 HAMILTON + HORNER AGAIN? 🔴🔥",
-  "line_b": "🧼 50+ SR ONLY 😤 CLEANER THAN ME? PROVE IT 🏁✨",
+  "news": "Ferrari's hunt for a new team principal hit another snag, with a candidate reportedly turning the job down after a private meeting with John Elkann.",
+  "source": "https://www.sportbible.com/formula-1/ferrari/ferrari-team-principal-rejected-meeting-john-elkann-046519-20261220",
+  "topic": "Nobody wants the Ferrari hot seat? Since Vasseur quit, several names have reportedly said no to running the Scuderia. Ask chat: if you were John Elkann, who would you hire to run Ferrari, and would YOU take the job?",
+  "line_a": "😱 NOBODY WANTS THE FERRARI JOB?! 🔴🚫 WHO SAYS YES? 👀",
+  "line_b": "🎄 CHRISTMAS RACES 🎁 CLEANER THAN SANTA? PROVE IT 🧼🏁",
   "challenge": ""
 }
