@@ -22,6 +22,12 @@
    with the changes pings Notify Me under the picture. The week's streams are
    kept in the picture's alt text, so the next run can see what changed.
    Notes are removed when the next week's picture goes up.
+6. Week settings (bot/schedule_weeks.json, by the week's Monday): "theme"
+   ("christmas") draws the picture in that theme, "highlights": false leaves
+   the highlight videos off, "show_end": true shows when each stream ends,
+   "hide_cancelled": true shows cancelled streams as offline days,
+   "approved" records GreMi's OK given elsewhere (a Claude thread), so the
+   approval DM is skipped for that week.
 
 Called by update_stats.main() every run.
 """
@@ -51,6 +57,8 @@ HIGHLIGHT_AFTER_DAYS = 1  # highlight video the day after the stream ...
 HIGHLIGHT_TIME = datetime.time(18, 0)  # ... at 18:00 Amsterdam
 POSTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot",
                           "scheduled_posts.json")
+WEEKS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot",
+                          "schedule_weeks.json")
 EXTERNAL = 3  # Discord event type for "somewhere else" (a link)
 SCHEDULED = 1
 
@@ -235,6 +243,15 @@ def planned_highlights():
     return out
 
 
+def week_settings(monday):
+    """This week's entry in bot/schedule_weeks.json, or {}."""
+    try:
+        with open(WEEKS_FILE, encoding="utf-8") as fh:
+            return json.load(fh).get("weeks", {}).get(monday.isoformat()) or {}
+    except (OSError, ValueError):
+        return {}
+
+
 def highlight_times(segments, planned=None):
     """When each stream's highlight video comes out: one per stream day that
     isn't cancelled, sorted."""
@@ -248,7 +265,7 @@ def highlight_times(segments, planned=None):
     return out
 
 
-def week_days(monday, segments, vacation, videos=()):
+def week_days(monday, segments, vacation, videos=(), show_end=False):
     """Seven (date, [stream]) pairs for the picture, Monday first. videos are
     highlight video release times; they become {"video": True, "time": ...}
     entries next to the streams."""
@@ -257,7 +274,9 @@ def week_days(monday, segments, vacation, videos=()):
         day = monday + datetime.timedelta(days=i)
         items = [(s["start"], {"time": s["start"].astimezone(TZ).strftime("%H:%M"),
                                "title": s["title"], "category": s["category"],
-                               "cancelled": s["cancelled"]})
+                               "cancelled": s["cancelled"],
+                               **({"end": s["end"].astimezone(TZ).strftime("%H:%M")}
+                                  if show_end and s.get("end") else {})})
                  for s in segments if s["start"].astimezone(TZ).date() == day]
         items += [(v, {"time": v.astimezone(TZ).strftime("%H:%M"), "video": True})
                   for v in videos if v.astimezone(TZ).date() == day]
@@ -270,9 +289,9 @@ def week_days(monday, segments, vacation, videos=()):
     return days
 
 
-def fingerprint(days, today):
+def fingerprint(days, today, theme=None):
     import schedule_image
-    data = [schedule_image.LAYOUT, today.isoformat(),
+    data = [schedule_image.LAYOUT, today.isoformat(), *([theme] if theme else []),
             [(d.isoformat(), s) for d, s in days]]
     return hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
 
@@ -407,9 +426,13 @@ def update_picture(stats, segments, vacation, now, videos=()):
     monday, _ = week_start(now)
     today = now.astimezone(TZ).date()
     week = week_label(monday)
-    days = week_days(monday, segments, vacation, videos)
+    settings = week_settings(monday)
+    theme = settings.get("theme")
     state = week_state(segments)
-    name = f"{FILE_PREFIX}{monday.isoformat()}-{fingerprint(days, today)}.png"
+    if settings.get("hide_cancelled"):
+        segments = [s for s in segments if not s["cancelled"]]
+    days = week_days(monday, segments, vacation, videos, settings.get("show_end", False))
+    name = f"{FILE_PREFIX}{monday.isoformat()}-{fingerprint(days, today, theme)}.png"
     posts = find_posts(stats)
     this_week = next((m for m in posts if any(
         a["filename"].startswith(f"{FILE_PREFIX}{monday.isoformat()}-")
@@ -419,7 +442,7 @@ def update_picture(stats, segments, vacation, now, videos=()):
         delete_old(stats, posts, this_week)
         return
     new_week = bool(posts and not this_week and NOTIFY_ROLE_ID)
-    if new_week and APPROVER_ID:
+    if new_week and APPROVER_ID and not settings.get("approved"):
         if now.astimezone(TZ).hour < ASK_FROM_HOUR:  # no DM in the night
             print("waiting:   stream schedule approval DM goes out from 09:00")
             return
@@ -429,10 +452,11 @@ def update_picture(stats, segments, vacation, now, videos=()):
             print("waiting:   stream schedule approval")
             return
         if state == "missing":
-            picture = schedule_image.render(days, today, tz_label(now), CHANNEL_NAME, week)
+            picture = schedule_image.render(days, today, tz_label(now), CHANNEL_NAME, week,
+                                             theme)
             ask_approval(stats, channel, dm, approve_name, picture, week)
             return
-    picture = schedule_image.render(days, today, tz_label(now), CHANNEL_NAME, week)
+    picture = schedule_image.render(days, today, tz_label(now), CHANNEL_NAME, week, theme)
     content = HEADER.format(week=week.upper())
     content += f"\n-# Times in {tz_label(now)} · updates automatically from Twitch"
     message = {"content": content,
@@ -493,5 +517,7 @@ def update(stats, now=None):
     monday, start = week_start(now)
     end = start + datetime.timedelta(days=7)
     videos = [v for v in highlight_times(segments) if start <= v < end]
+    if week_settings(monday).get("highlights") is False:
+        videos = []
     update_picture(stats, [s for s in segments if start <= s["start"] < end], vacation, now,
                    videos)

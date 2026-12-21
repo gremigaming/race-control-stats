@@ -7,7 +7,9 @@ the small ones) and falls back to DejaVu when they are missing.
 """
 import datetime
 import io
+import math
 import os
+import random
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -25,6 +27,20 @@ VIDEO_FROM, VIDEO_TO = (0, 150, 160), (24, 82, 190)     # highlight videos: teal
 TWITCH = (145, 70, 255)
 WHITE = (255, 255, 255)
 MUTED = (170, 150, 165)
+OFFLINE_TEXT = (150, 135, 150)
+THEME = None  # set by render(): None (normal) or "christmas"
+GOLD = (255, 205, 90)
+
+# Week themes (schedule_weeks.json "theme"): colours swapped in while drawing
+THEMES = {
+    "christmas": {
+        "TOP": (16, 52, 38), "BOTTOM": (8, 18, 40),               # pine green to winter night
+        "OFFLINE": (60, 90, 80), "MUTED": (170, 190, 180), "OFFLINE_TEXT": (140, 170, 160),
+        "STREAM_FROM": (200, 24, 44), "STREAM_TO": (16, 120, 70),  # Christmas red to pine green
+        "VIDEO_FROM": (196, 140, 30), "VIDEO_TO": (150, 70, 20),   # gold highlight videos
+        "TWITCH": (200, 24, 44),
+    },
+}
 
 
 def _font(name, size, weight=None):
@@ -115,7 +131,77 @@ def _gradient(size, a, b, horizontal=False):
     return grad.resize((w, h), Image.BICUBIC)
 
 
+def _snowflake(d, cx, cy, r, alpha):
+    col = (255, 255, 255, alpha)
+    for k in range(6):
+        a = math.pi / 3 * k
+        d.line((cx, cy, cx + r * math.cos(a), cy + r * math.sin(a)), fill=col,
+               width=max(2, r // 9))
+        bx, by = cx + r * 0.55 * math.cos(a), cy + r * 0.55 * math.sin(a)
+        for side in (-1, 1):
+            b = a + side * math.pi / 4
+            d.line((bx, by, bx + r * 0.3 * math.cos(b), by + r * 0.3 * math.sin(b)),
+                   fill=col, width=max(2, r // 11))
+
+
+def _christmas_background():
+    img = _gradient((W * S, H * S), TOP, BOTTOM).convert("RGBA")
+    deco = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(deco)
+    rnd = random.Random(25)
+    # big soft snowflakes where the chequered flag normally is
+    for cx, cy, r, a in [(940, 120, 110, 34), (780, 40, 50, 26), (1030, 290, 46, 22),
+                         (690, 200, 30, 18)]:
+        _snowflake(d, cx * S, cy * S, r * S, a)
+    for _ in range(260):  # falling snow
+        x, y = rnd.uniform(0, W * S), rnd.uniform(0, H * S)
+        r = rnd.choice([1.5, 2, 2.5, 3, 4]) * S
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, rnd.randint(40, 150)))
+    img.alpha_composite(deco)
+    # a string of fairy lights across the top
+    lights = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ld, gd = ImageDraw.Draw(lights), ImageDraw.Draw(glow)
+    wire = lambda x: (8 + 34 * math.sin(math.pi * (x / W * 3 % 1))) * S
+    ld.line([(x * S, wire(x)) for x in range(0, W + 1, 6)], fill=(30, 40, 30, 255), width=3 * S)
+    colours = [(255, 60, 60), GOLD, (60, 220, 120), (90, 170, 255)]
+    for n, x in enumerate(range(30, W, 54)):
+        y, c, X = wire(x), colours[n % 4], x * S
+        gd.ellipse((X - 16 * S, y - 6 * S, X + 16 * S, y + 26 * S), fill=c + (150,))
+        ld.rounded_rectangle((X - 4 * S, y, X + 4 * S, y + 6 * S), 2 * S, fill=(60, 60, 60, 255))
+        ld.ellipse((X - 7 * S, y + 4 * S, X + 7 * S, y + 22 * S), fill=c + (255,))
+        ld.ellipse((X - 3 * S, y + 7 * S, X + 1 * S, y + 12 * S), fill=(255, 255, 255, 170))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(10 * S)))
+    img.alpha_composite(lights)
+    return img
+
+
+def _snow_cap(card):
+    """Snow along the top edge of a coloured card (Christmas theme)."""
+    w, h = card.size
+    snow = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(snow)
+    rnd = random.Random(w + h)
+    white = (255, 255, 255, 245)
+    d.rectangle((0, 0, w, 9 * S), fill=white)
+    x = 0
+    while x < w:
+        r = rnd.randint(8, 18) * S
+        d.ellipse((x - r, 9 * S - r, x + r, 9 * S + r * 0.9), fill=white)
+        x += r + rnd.randint(10, 60) * S
+    for _ in range(4):  # drips
+        dx = rnd.randint(40, w // S - 40) * S
+        d.rounded_rectangle((dx, 0, dx + 9 * S, rnd.randint(14, 26) * S), 5 * S,
+                            fill=(255, 255, 255, 240))
+    snow.putalpha(Image.composite(snow.getchannel("A"), Image.new("L", card.size, 0),
+                                  card.getchannel("A")))
+    card.alpha_composite(snow)
+    return card
+
+
 def background():
+    if THEME == "christmas":
+        return _christmas_background()
     img = _gradient((W * S, H * S), TOP, BOTTOM).convert("RGBA")
     deco = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(deco)
@@ -162,7 +248,7 @@ def _card(size, kind, radius, rows=None):
         d.rectangle((0, 0, w, h // 2), fill=(255, 255, 255, 10))  # soft top shine
         fill.alpha_composite(over)
         fill.putalpha(mask)
-        return fill
+        return _snow_cap(fill) if THEME == "christmas" else fill
     # muted cards fade out to the right, like GreMi's own schedule
     color = (90, 70, 80) if kind == "cancelled" else OFFLINE
     fade = _gradient(size, (150, 150, 150), (60, 60, 60), horizontal=True).convert("L")
@@ -190,20 +276,35 @@ def _pill(draw, right, top, text, font):
     return box
 
 
-def render(days, today, tz_label, channel_name, week_label):
+def render(days, today, tz_label, channel_name, week_label, theme=None):
     """PNG bytes of the schedule.
 
     days: seven (date, [stream, ...]) pairs, Monday first. A stream is a dict with
     "time" ("19:00"), "title", "category" (may be empty) and "cancelled" (bool).
     A day can also be marked with the dict {"vacation": True}. A highlight
     video is {"video": True, "time": "18:00"} (no title: that comes after the stream).
+    A stream may carry "end" ("21:00"): shown as "UNTIL 21:00" (or a 19:00-21:00 range).
+    theme: None or a key of THEMES ("christmas").
     """
+    global THEME
+    saved = {k: globals()[k] for k in THEMES.get(theme, {})}
+    globals().update(THEMES.get(theme, {}))
+    THEME = theme
+    try:
+        return _render(days, today, tz_label, channel_name, week_label)
+    finally:
+        globals().update(saved)
+        THEME = None
+
+
+def _render(days, today, tz_label, channel_name, week_label):
+    xmas = THEME == "christmas"
     img = background()
     d = ImageDraw.Draw(img)
 
     # header
     head = big(128)
-    d.text((56 * S, 30 * S), "STREAM", font=head, fill=WHITE)
+    d.text((56 * S, 30 * S), "CHRISTMAS" if xmas else "STREAM", font=head, fill=WHITE)
     d.text((176 * S, 158 * S), "SCHEDULE", font=head, fill=WHITE)
     pill = small(22, 800)
     right = (W - 56) * S
@@ -211,8 +312,9 @@ def render(days, today, tz_label, channel_name, week_label):
     _pill(d, right, 98 * S, tz_label, pill)
     d.text((right, 214 * S), week_label.upper(), font=small(30, 800),
            fill=(255, 255, 255, 215), anchor="rt")
-    d.text((right, 254 * S), "LIVE ON TWITCH", font=small(20, 700),
-           fill=(205, 180, 255, 200), anchor="rt")
+    d.text((right, 254 * S), "HOLIDAY WEEK · LIVE ON TWITCH" if xmas else "LIVE ON TWITCH",
+           font=small(20, 700), fill=GOLD + (230,) if xmas else (205, 180, 255, 200),
+           anchor="rt")
 
     # day cards
     top, bottom, gap = 330, H - 96, 16
@@ -268,6 +370,8 @@ def render(days, today, tz_label, channel_name, week_label):
                 else:
                     title = clean(s["title"]) or "LIVE ON TWITCH"
                     category = clean(s.get("category") or "")
+                    if s.get("end") and n == 1:
+                        category = " · ".join(x for x in (f"UNTIL {s['end']}", category) if x)
                 if s.get("cancelled"):
                     category = "CANCELLED"
                 box_w = text_x1 - text_x0
@@ -285,11 +389,13 @@ def render(days, today, tz_label, channel_name, week_label):
                         ld.text((cx, tcy + line_h * len(lines) / 2 + 6 * S), category,
                                 font=small(19, 700), fill=(255, 255, 255, 200), anchor="ma")
                 else:
-                    f, lines = fit(ld, title, box_w - 110 * S, sub_h - 8 * S,
+                    f, lines = fit(ld, title, box_w - 140 * S, sub_h - 8 * S,
                                    [34, 30, 26, 22], max_lines=1)
-                    ld.text((text_x0, scy), s["time"], font=small(22, 800),
+                    when = f"{s['time']}-{s['end']}" if s.get("end") else s["time"]
+                    shift = 30 * S if s.get("end") else 0
+                    ld.text((text_x0 - shift, scy), when, font=small(22, 800),
                             fill=WHITE, anchor="lm")
-                    ld.text((text_x0 + 100 * S, scy), lines[0] if lines else "", font=f,
+                    ld.text((text_x0 + 100 * S + shift, scy), lines[0] if lines else "", font=f,
                             fill=WHITE, anchor="lm")
             if kind == "cancelled":
                 ld.line((text_x0, cy, text_x1, cy), fill=(255, 255, 255, 120), width=3 * S)
@@ -297,7 +403,7 @@ def render(days, today, tz_label, channel_name, week_label):
             ld.text((left_cx, cy), weekday, font=small(26, 800), fill=MUTED, anchor="mm")
             label = "VACATION" if vacation else "OFFLINE"
             ld.text(((text_x0 + text_x1) / 2, cy), label, font=big(50),
-                    fill=(150, 135, 150), anchor="mm")
+                    fill=OFFLINE_TEXT, anchor="mm")
 
         if past:  # days already done fade back
             a = layer.getchannel("A").point(lambda v: v * 45 // 100)
@@ -309,8 +415,12 @@ def render(days, today, tz_label, channel_name, week_label):
     d.rounded_rectangle((56 * S, fy - 11 * S, 78 * S, fy + 11 * S), 5 * S, fill=TWITCH)
     d.text((92 * S, fy), f"twitch.tv/{channel_name.lower()}", font=small(24, 700),
            fill=(255, 255, 255, 220), anchor="lm")
-    d.text(((W - 56) * S, fy), "UPDATES AUTOMATICALLY", font=small(18, 700),
-           fill=(255, 255, 255, 120), anchor="rm")
+    if xmas:
+        d.text(((W - 56) * S, fy), "MERRY CHRISTMAS & HAPPY RACING", font=small(18, 700),
+               fill=GOLD + (220,), anchor="rm")
+    else:
+        d.text(((W - 56) * S, fy), "UPDATES AUTOMATICALLY", font=small(18, 700),
+               fill=(255, 255, 255, 120), anchor="rm")
 
     out = io.BytesIO()
     img.convert("RGB").resize((W, H), Image.LANCZOS).save(out, "PNG", optimize=True)

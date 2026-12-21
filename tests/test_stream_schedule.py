@@ -395,3 +395,24 @@ class ChangeNote(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_week_settings_theme_and_no_highlights(tmp_path, monkeypatch):
+    import datetime as dt
+    import json as _json
+    import stream_schedule as ss
+    import schedule_image as si
+    f = tmp_path / "weeks.json"
+    f.write_text(_json.dumps({"weeks": {"2026-12-21": {"theme": "christmas", "show_end": True}}}))
+    monkeypatch.setattr(ss, "WEEKS_FILE", str(f))
+    mon = dt.date(2026, 12, 21)
+    assert ss.week_settings(mon)["theme"] == "christmas"
+    assert ss.week_settings(dt.date(2026, 12, 28)) == {}
+    start = dt.datetime(2026, 12, 21, 19, tzinfo=ss.TZ)
+    seg = {"start": start, "end": start + dt.timedelta(hours=2), "title": "X",
+           "category": "F1 25", "cancelled": False}
+    days = ss.week_days(mon, [seg], None, (), show_end=True)
+    assert days[0][1][0]["end"] == "21:00"
+    before = si.TOP
+    assert si.render(days, mon, "GMT+1", "GreMi_Gaming", "21 - 27 Dec", "christmas")[:4] == b"\x89PNG"
+    assert si.TOP == before and si.THEME is None

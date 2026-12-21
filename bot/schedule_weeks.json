@@ -1,0 +1,12 @@
+{
+  "_about": "Per-week settings for the stream schedule picture, by the week's Monday (stream_schedule.py). theme: christmas; highlights: false hides highlight videos; show_end: true shows end times; hide_cancelled: true shows cancelled streams as offline; approved: GreMi's OK given outside the approval DM.",
+  "weeks": {
+    "2026-12-21": {
+      "theme": "christmas",
+      "highlights": false,
+      "show_end": true,
+      "approved": "GreMi approved the Christmas preview in a Claude thread, 2026-12-21 08:21 Amsterdam",
+      "hide_cancelled": true
+    }
+  }
+}
