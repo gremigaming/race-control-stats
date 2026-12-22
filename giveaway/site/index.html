@@ -147,8 +147,8 @@ footer a{color:var(--dim)}
 <section id="v-bar">
   <div class="dash">
     <div class="dtop">
-      <div><span class="lvl" id="lvl">Level 1</span><div class="prize" id="prize">€10 gift card</div><div class="small" style="margin-top:6px" id="barText">Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.</div></div>
-      <div class="pts"><span class="small">Community points</span><b id="ptsTxt">0 / 5,000</b><span class="small" id="togo"></span></div>
+      <div><span class="lvl" id="lvl">Level –</span><div class="prize" id="prize">Gift card</div><div class="small" style="margin-top:6px" id="barText">Fill the bar together. When it's full, sign-up opens and GreMi draws a winner at the end of the stream.</div></div>
+      <div class="pts"><span class="small">Community points</span><b id="ptsTxt">–</b><span class="small" id="togo"></span></div>
     </div>
     <div class="leds" id="leds"></div>
     <div class="dstats">
@@ -160,7 +160,8 @@ footer a{color:var(--dim)}
   </div>
   <div class="g2" style="margin-top:24px">
     <div class="card"><h3>Latest points</h3><div class="feed" id="feed" style="margin-top:6px"></div></div>
-    <div class="card"><h3>Levels</h3><p class="small" style="margin:6px 0 0">Each level needs 500 more points and adds €2. After every giveaway: filled faster than the bar before, up one level. Slower, down one (never below level 1).</p>
+    <div class="card"><h3>Levels</h3><p class="small" style="margin:6px 0 0"><span id="ladTxt"></span> After every giveaway: filled faster than the bar before, up one level. Slower, down one (never below level 1).</p>
+      <p class="small" style="margin:6px 0 0"><b>Entry is free. Support never buys tickets directly:</b> it earns points, just like watching and chatting.</p>
       <div class="ladder" id="ladder"></div><div class="ladx" id="ladx"></div><p class="small" id="lastWin" style="margin:12px 0 0"></p></div>
   </div>
 </section>
@@ -210,7 +211,7 @@ footer a{color:var(--dim)}
       <div class="card"><h3>TikTok goals this stream</h3><p class="small" style="margin:6px 0 0">Each goal reached gives 50 points to everyone who helped reach it.</p>
         <p style="margin:12px 0 0"><b>Likes</b></p><div class="goals" id="gl"></div>
         <p style="margin:12px 0 0"><b>Follows</b></p><div class="goals" id="gf"></div></div>
-      <div class="card" style="margin-top:16px"><h3>No login needed to save points</h3><p class="small" style="margin:6px 0 14px">Points are counted by your name on each platform, logged in or not. You only need to sign up when the bar is full, here or with !giveaway in chat.</p><h3>Fair play</h3><p class="small" style="margin:6px 0 0">Chat only counts in 30-minute blocks with 5+ different messages; repeated or copy-paste messages don't count. Watch time counts while you're in the Twitch stream. Points only fill the bar: joining and winning stay free for everyone.</p></div>
+      <div class="card" style="margin-top:16px"><h3>No login needed to save points</h3><p class="small" style="margin:6px 0 14px">Points are counted by your name on each platform, logged in or not. You only need to sign up when the bar is full, here or with !giveaway in chat.</p><h3>Fair play</h3><p class="small" style="margin:6px 0 0">Chat only counts in 30-minute blocks with 5+ different messages; repeated or copy-paste messages don't count. Watch time counts while you're in the Twitch stream. Points fill the bar and earn extra tickets, and you can earn them without paying. Joining and winning are free for everyone.</p></div>
     </div>
   </div>
 </section>
@@ -249,9 +250,12 @@ function api(path,opts={}){const h=Object.assign({},opts.headers||{});if(LOGIN)h
 const authUrl=w=>API+"/giveaway/auth/"+w+(API?"?front=1"+(LOGIN?"&t="+encodeURIComponent(LOGIN):""):"");
 
 // ---------------------------------------------------------------- sample data (preview)
-const DEMO_STATE={now:Date.now()/1000,enabled:false,bar:{n:7,level:3,goal:3000,euro:14,status:"filling",points:2140,full_at:null},pace:412,prev_pace:380,
- next_if_faster:{level:4,goal:3500,euro:16},next_if_slower:{level:2,goal:2500,euro:12},people:47,
- ladder:Array.from({length:11},(_,i)=>({level:i+1,goal:5000+1000*i,euro:10+2*i})),
+// the live page takes every goal and level from state.json; these are only for the preview and equal config.json "levels" (tests/test_giveaway2.py checks)
+const DEMO_LEVELS={"first_points":5000,"step_points":1000,"first_euro":10,"step_euro":2,"max_level":11};
+const DEMO_LADDER=Array.from({length:DEMO_LEVELS.max_level},(_,i)=>({level:i+1,goal:DEMO_LEVELS.first_points+DEMO_LEVELS.step_points*i,euro:DEMO_LEVELS.first_euro+DEMO_LEVELS.step_euro*i}));
+const DEMO_STATE={now:Date.now()/1000,enabled:false,bar:{n:7,...DEMO_LADDER[2],status:"filling",points:Math.round(DEMO_LADDER[2].goal*.7),full_at:null},pace:412,prev_pace:380,
+ next_if_faster:DEMO_LADDER[3],next_if_slower:DEMO_LADDER[1],people:47,
+ ladder:DEMO_LADDER,
  feed:[["tw","kerbhopper","Sub, Tier 1",250],["tt","rosie_rides","Like goal 4k",50],["tw","turn1tom","120 bits",120],["yt","slipstreamsam","Chat, 30 min",10],["tw","apexlilly","Watching",25],["tt","apex.lilly","Follow goal 20",50],["tw","pitlanepia","Followed",50]].map(f=>({p:f[0],name:f[1],what:f[2],pts:f[3]})),
  board:[["kerbhopper",18],["drsdaisy",14],["tyrewhispr",11],["apexlilly",7],["flatoutfin",6],["turn1tom",4]].map(b=>({name:b[0],tickets:b[1]})),
  signed_up:0,tickets_in:0,refused:0,wheel:[],draw:null,last:{level:2,euro:12,winner:"drsdaisy",pace:380},live:true,
@@ -299,8 +303,10 @@ function renderBar(){
   $("nextLvl").textContent=S.prev_pace?`Next: Level ${nx.level} · €${nx.euro}`:"First bar: same level";
   $("people").textContent=S.people;
   $("feed").innerHTML=S.feed.length?S.feed.map(f=>`<div class="row"><span class="who">${lg(f.p)}<b>${esc(f.name)}</b><span class="small">${esc(f.what)}</span></span><span class="up">+${num(f.pts)}</span></div>`).join(""):`<p class="empty">No points yet this bar. Subs, bits, follows, watching and chatting all count.</p>`;
+  const L=S.ladder,a=L[0],z=L[L.length-1];
+  $("ladTxt").textContent=`Level ${a.level} needs ${num(a.goal)} points for €${a.euro}. Each level adds ${num(L[1].goal-a.goal)} points and €${L[1].euro-a.euro}, up to ${num(z.goal)} points for €${z.euro} at level ${z.level}.`;
   $("ladder").innerHTML=S.ladder.map(l=>`<div class="${l.level===b.level?"cur":l.level<b.level?"past":""}" style="height:${30+l.level*6.3}%">€${l.euro}</div>`).join("");
-  $("ladx").innerHTML=S.ladder.map(l=>`<span>L${l.level}<br>${(l.goal/1000).toFixed(1)}k</span>`).join("");
+  $("ladx").innerHTML=S.ladder.map(l=>`<span>L${l.level}<br>${l.goal/1000}k</span>`).join("");
   $("lastWin").textContent=S.last?(S.last.winner?`Last giveaway: ${S.last.winner} won €${S.last.euro} (Level ${S.last.level}).`:`Last bar (Level ${S.last.level}) had no winner.`):"";
 }
 

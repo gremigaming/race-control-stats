@@ -79,6 +79,16 @@ def new_bar(cfg, n, level, t):
                 full_at=None, reminded=False)
 
 
+def realign(s, cfg):
+    """The bar named by config realign_bar takes its level's current goal and prize
+    while it fills. Points, sign-ups and tickets stay. Never closes or fills a bar."""
+    bar = s["bar"]
+    info = level_info(cfg, bar["level"])
+    if bar["n"] != cfg.get("realign_bar") or bar["status"] != "filling" or bar["points"] >= info["goal"]:
+        return
+    bar.update(goal=info["goal"], euro=info["euro"])
+
+
 def fresh(cfg, t):
     return {"v": 1, "bar": new_bar(cfg, 1, 1, t), "prev_pace": None, "history": [],
             "points": {}, "feed": [], "accounts": {}, "index": {}, "sessions": {}, "codes": {},
@@ -565,6 +575,7 @@ def claim(s, cfg, idkey, t):
 
 def tick(s, cfg, t):
     """Every few seconds: live time, the halfway reminder, the wheel and the claim clock."""
+    realign(s, cfg)
     st, bar = s["stream"], s["bar"]
     dt = max(0.0, min(60.0, t - st.get("tick", t)))
     st["tick"] = t
