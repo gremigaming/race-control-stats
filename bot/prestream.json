@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-21",
+  "date": "2026-12-22",
   "already_sent": false,
-  "news": "Ferrari's hunt for a new team principal hit another snag, with a candidate reportedly turning the job down after a private meeting with John Elkann.",
-  "source": "https://www.sportbible.com/formula-1/ferrari/ferrari-team-principal-rejected-meeting-john-elkann-046519-20261220",
-  "topic": "Nobody wants the Ferrari hot seat? Since Vasseur quit, several names have reportedly said no to running the Scuderia. Ask chat: if you were John Elkann, who would you hire to run Ferrari, and would YOU take the job?",
-  "line_a": "😱 NOBODY WANTS THE FERRARI JOB?! 🔴🚫 WHO SAYS YES? 👀",
-  "line_b": "🎄 CHRISTMAS RACES 🎁 CLEANER THAN SANTA? PROVE IT 🧼🏁",
+  "news": "Andy Cowell is leaving Aston Martin at the end of December after a 2026 season that left the team 10th of 11 in the constructors' standings.",
+  "source": "https://www.racefans.net/2026/12/21/cowell-leaves-aston-martin-honda-after-two-years/",
+  "topic": "Aston Martin had Newey, Honda and Alonso and still finished 10th of 11 teams in 2026, and now Andy Cowell is out. Ask chat: is Aston Martin's big project already a flop, or will Newey turn it into a title winner by 2028?",
+  "line_a": "😳 ASTON MARTIN 10TH OF 11?! 💚🔥 HEADS ROLL! WHO'S NEXT? 👀",
+  "line_b": "🎄 CHRISTMAS RACES 🎅 CLEANER THAN ME? PROVE IT! 🧼🏁",
   "challenge": ""
 }
