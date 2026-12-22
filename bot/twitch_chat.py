@@ -78,6 +78,7 @@ EVENT_GAP = 60     # seconds between an event message and any other Race Control
 REPLY_DELAY = 3    # seconds before answering a question or !command, so it doesn't feel instant
 RACE_API = "https://api.github.com/repos/gremigaming/race-stats/commits/{}"
 RACE_RAW = "https://raw.githubusercontent.com/gremigaming/race-stats/main/{}"
+CORRECTIONS_AT = "https://raw.githubusercontent.com/gremigaming/race-stats/{}/races/corrections.json"
 LIVE_EVERY = 60    # seconds between live checks
 RACES_EVERY = 20   # seconds between race file checks (ETag, so 304s are free)
 ADS_EVERY = 60     # seconds between ad schedule checks
@@ -459,7 +460,8 @@ class Twitch:
         """Create the rewards in bot/channel_rewards.json that Race Control owns and
         bring the existing ones in line (matched by title). switch "on"/"off" turns
         them all on or off; otherwise new ones start off and others keep their state.
-        An entry with its own "on" (the wheel respins) always follows that."""
+        Entries with "christmas" (the wheel respins) are switched by follow_race_mode,
+        so here they only start off and then keep their state."""
         mine = {r["title"]: r for r in (await self.call(
             "GET", "/channel_points/custom_rewards", params={
                 "broadcaster_id": self.me["id"], "only_manageable_rewards": "true"})).get("data", [])}
@@ -467,9 +469,7 @@ class Twitch:
         for want in spec:
             body = reward_body(want)
             have = mine.get(want["title"])
-            if "on" in want:
-                body["is_enabled"] = bool(want["on"])
-            elif switch:
+            if switch and not want.get("christmas"):
                 body["is_enabled"] = switch == "on"
             elif not have:
                 body["is_enabled"] = False
@@ -481,6 +481,19 @@ class Twitch:
                 res = await self.call("POST", "/channel_points/custom_rewards", params=params, json=body)
             out.append(dict(res["data"][0], ours=True, created=not have))
         return out
+
+    async def rewards_switch(self, titles, on):
+        """Turns Race Control's own rewards with these titles on or off; returns the changed ones."""
+        mine = (await self.call("GET", "/channel_points/custom_rewards", params={
+            "broadcaster_id": self.me["id"], "only_manageable_rewards": "true"})).get("data", [])
+        changed = []
+        for r in mine:
+            if r["title"] in titles and r["is_enabled"] != on:
+                await self.call("PATCH", "/channel_points/custom_rewards",
+                                params={"broadcaster_id": self.me["id"], "id": r["id"]},
+                                json={"is_enabled": on})
+                changed.append(r["title"])
+        return changed
 
     async def segments(self):
         """The channel's next scheduled streams (empty when there is no schedule)."""
@@ -576,6 +589,7 @@ class Room:
         self.asked = False                           # !ad from GreMi or a mod
         self.commands = {}                           # timer index -> when a command or question sent it
         self.race_ended = 0.0
+        self.races_sha = None                        # newest race-stats commit on races/ while live
         self.chatters = set()                        # who talked this stream
         self.hidden = set()                          # hidden-name drivers already told this stream
         self.events = []                             # (due time, timer index)
@@ -771,7 +785,9 @@ async def watch_races(session, room, live):
     etag, last = None, None
     while True:
         try:
-            if live():
+            if not live():
+                etag = room.races_sha = None
+            else:
                 headers = {"If-None-Match": etag} if etag else {}
                 async with session.get(RACES_URL, headers=headers) as r:
                     if r.status == 200:
@@ -783,10 +799,45 @@ async def watch_races(session, room, live):
                             room.race_ended = time.time()
                             log.info("Twitch: a race just ended")
                             await check_hidden(session, room, sha)
-                        last = sha
+                        last = room.races_sha = sha
         except Exception as e:
             log.warning("Twitch race watch: %s", e)
         await asyncio.sleep(RACES_EVERY)
+
+
+def race_mode(corrections):
+    """The mode of GridMi's race mode switch: the newest "mode" entry in race-stats
+    races/corrections.json (same rule as currentMode in its src/league/appEdits.ts)."""
+    modes = [c for c in corrections.get("changes", []) if c.get("type") == "mode"]
+    return max(modes, key=lambda c: stamp(c.get("at")))["mode"] if modes else "normal"
+
+
+async def follow_race_mode(owner, session, room, live):
+    """The "christmas" rewards (wheel respins) are on while GreMi is live with GridMi on
+    "Christmas races", and off otherwise. Only acts when that changes, so a reward
+    switched by hand in between stays that way. live() is None until it is known."""
+    read, christmas, done = None, None, None
+    while True:
+        try:
+            on = live()
+            if on:
+                sha = room.races_sha
+                if sha and sha != read:
+                    async with session.get(CORRECTIONS_AT.format(sha)) as r:
+                        if r.status != 200:
+                            raise RuntimeError(f"corrections.json: {r.status}")
+                        christmas = race_mode(json.loads(await r.text())) == "christmas"
+                    read = sha
+                on = christmas if sha else None   # not checked yet this stream
+            if on is not None and on != done:
+                titles = {r["title"] for r in json.loads(REWARDS.read_text())["rewards"]
+                          if r.get("christmas")}
+                changed = await owner.rewards_switch(titles, on)
+                done = on
+                log.info("Twitch: %d wheel reward(s) turned %s", len(changed), "on" if on else "off")
+        except Exception as e:
+            log.warning("Twitch wheel rewards: %s", e)
+        await asyncio.sleep(TICK)
 
 
 async def load_titles(session):
@@ -864,6 +915,9 @@ async def run(discord_token):
                 if owner and owner.me is None:
                     await owner.setup(config["channel"])
                     tasks.append(asyncio.create_task(listen_subs(owner)))
+                    tasks.append(asyncio.create_task(follow_race_mode(
+                        owner, session, room,
+                        lambda: was_live is not None if checked_live else None)))
                 now = time.time()
                 if now - checked_live >= LIVE_EVERY:
                     since, checked_live = await bot.live_since(), now
