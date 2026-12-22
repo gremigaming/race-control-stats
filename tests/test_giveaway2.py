@@ -1,4 +1,7 @@
+import copy
+import json
 import random
+import re
 import unittest
 
 from giveaway import engine as e
@@ -16,11 +19,33 @@ def fill_bar(s, t=2000.0):
 
 class Levels(unittest.TestCase):
     def test_ladder(self):
-        self.assertEqual(e.level_info(CFG, 1), {"level": 1, "goal": 2000, "euro": 10})
-        self.assertEqual(e.level_info(CFG, 3), {"level": 3, "goal": 3000, "euro": 14})
-        self.assertEqual(e.level_info(CFG, 11), {"level": 11, "goal": 7000, "euro": 30})
+        self.assertEqual(e.level_info(CFG, 1), {"level": 1, "goal": 5000, "euro": 10})
+        self.assertEqual(e.level_info(CFG, 3), {"level": 3, "goal": 7000, "euro": 14})
+        self.assertEqual(e.level_info(CFG, 11), {"level": 11, "goal": 15000, "euro": 30})
         self.assertEqual(e.level_info(CFG, 12)["level"], 11)
         self.assertEqual(e.level_info(CFG, 0)["level"], 1)
+
+    def test_page_preview_ladder_is_the_config(self):
+        page = (e.HERE / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(re.search(r"const DEMO_LEVELS=(\{.*?\});", page)[1]), CFG["levels"])
+
+    def test_realign_moves_only_the_named_filling_bar(self):
+        cfg = dict(CFG, realign_bar=3)
+        s = state()
+        s["bar"].update(n=3, level=2, goal=2500, euro=12)
+        e.add_points(s, cfg, "tw:a", "A", 1395, "Sub, Tier 1", 1100)
+        s["signups"]["tw:x"] = {"key": "tw:x", "status": "in", "tickets": 4}
+        before = copy.deepcopy(s)
+        e.tick(s, cfg, 1200)
+        self.assertEqual((s["bar"]["goal"], s["bar"]["euro"], s["bar"]["status"]), (6000, 12, "filling"))
+        self.assertEqual(s["bar"]["points"], 1395)
+        for k in ("points", "signups", "history", "prev_pace", "out"):
+            self.assertEqual(s[k], before[k])
+        for change in ({"n": 4}, {"status": "signup", "full_at": 1100, "reminded": True}):
+            s = copy.deepcopy(before)
+            s["bar"].update(change)
+            e.tick(s, cfg, 1200)
+            self.assertEqual(s["bar"]["goal"], 2500)
 
     def test_pace_moves_one_level(self):
         self.assertEqual(e.next_level(CFG, 3, 400, 380), 4)
@@ -324,11 +349,11 @@ class Draw(unittest.TestCase):
         e.live(s, CFG, True, 0)
         s["stream"]["tick"] = 0
         e.tick(s, CFG, 30)
-        s["bar"]["live_secs"] = 3600 * 2   # 2000 in 2 h = 1000/h
+        s["bar"]["live_secs"] = 3600 * 2   # 5000 in 2 h = 2500/h
         fill_bar(s)
         e.draw_now(s, CFG, 3000)
         self.assertEqual(s["bar"]["level"], 2)
-        self.assertEqual(s["bar"]["goal"], 2500)
+        self.assertEqual(s["bar"]["goal"], 6000)
 
     def test_reminder_once(self):
         s = self.ready()

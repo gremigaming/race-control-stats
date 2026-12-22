@@ -173,7 +173,7 @@ async function poll() {
     if (!s.draw && s.last_draw) s.draw = s.last_draw; update(s); } catch (e) {}
 }
 function demo() {
-  const base = { now: Date.now() / 1000, bar: { level: 3, goal: 3000, euro: 14, status: "filling", points: 2140 }, feed: [], signed_up: 0, draw: null };
+  const base = { now: Date.now() / 1000, bar: { level: 3, goal: 7000, euro: 14, status: "filling", points: 4900 }, feed: [], signed_up: 0, draw: null };
   const steps = [
     (s) => { s.feed = [{ p: "tw", name: "kerbhopper", what: "Tier 1 sub", pts: 250, t: 1 }]; s.bar.points = 2390; },
     (s) => { s.feed = [{ p: "tt", name: "rosie_rides", what: "Like goal 4k", pts: 50, t: 2 }]; s.bar.points = 2440; },

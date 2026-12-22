@@ -3,6 +3,8 @@
   "enabled": true,
   "site": "https://104-154-182-45.sslip.io",
   "levels": {"first_points": 5000, "step_points": 1000, "first_euro": 10, "step_euro": 2, "max_level": 11},
+  "realign_bar": 3,
+  "_realign_bar_note": "GreMi 22 Dec 2026: the running bar with this number moves to its level's current goal and prize; points, sign-ups and tickets stay. Other bars keep the goal they started with.",
   "base_tickets": 1,
   "_base_tickets_note": "GreMi 10 Dec 2026: everyone who signs up gets 1 free ticket; tickets from points come on top.",
   "points_per_ticket": 100,
