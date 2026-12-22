@@ -458,7 +458,8 @@ class Twitch:
     async def rewards_sync(self, spec, switch=None):
         """Create the rewards in bot/channel_rewards.json that Race Control owns and
         bring the existing ones in line (matched by title). switch "on"/"off" turns
-        them all on or off; otherwise new ones start off and others keep their state."""
+        them all on or off; otherwise new ones start off and others keep their state.
+        An entry with its own "on" (the wheel respins) always follows that."""
         mine = {r["title"]: r for r in (await self.call(
             "GET", "/channel_points/custom_rewards", params={
                 "broadcaster_id": self.me["id"], "only_manageable_rewards": "true"})).get("data", [])}
@@ -466,7 +467,9 @@ class Twitch:
         for want in spec:
             body = reward_body(want)
             have = mine.get(want["title"])
-            if switch:
+            if "on" in want:
+                body["is_enabled"] = bool(want["on"])
+            elif switch:
                 body["is_enabled"] = switch == "on"
             elif not have:
                 body["is_enabled"] = False
