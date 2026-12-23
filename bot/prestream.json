@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "already_sent": false,
-  "news": "Andy Cowell is leaving Aston Martin at the end of December after a 2026 season that left the team 10th of 11 in the constructors' standings.",
-  "source": "https://www.racefans.net/2026/12/21/cowell-leaves-aston-martin-honda-after-two-years/",
-  "topic": "Aston Martin had Newey, Honda and Alonso and still finished 10th of 11 teams in 2026, and now Andy Cowell is out. Ask chat: is Aston Martin's big project already a flop, or will Newey turn it into a title winner by 2028?",
-  "line_a": "😳 ASTON MARTIN 10TH OF 11?! 💚🔥 HEADS ROLL! WHO'S NEXT? 👀",
-  "line_b": "🎄 CHRISTMAS RACES 🎅 CLEANER THAN ME? PROVE IT! 🧼🏁",
+  "news": "Reports say Ferrari boss John Elkann met Christian Horner about replacing Fred Vasseur as team principal, while other reports say no contact has happened yet.",
+  "source": "https://www.grandprix.com/news/ferrari-reportedly-opens-direct-talks-with-christian-horner.html",
+  "topic": "Fred Vasseur is gone and Christian Horner is reportedly in talks to run Ferrari. Ask chat: would Horner in red be a genius move that finally wins Ferrari a title, or the most chaotic hire in F1 history?",
+  "line_a": "😱 HORNER TO FERRARI?! 🔴🐎 SPICY! ARE YOU WATCHING? 👀🔥",
+  "line_b": "🎄 CHRISTMAS RACES 🎅 SLEIGH IT CLEAN! CAN YOU? 🧼🏁🎁",
   "challenge": ""
 }
