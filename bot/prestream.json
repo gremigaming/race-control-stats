@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "already_sent": false,
-  "news": "Reports say Ferrari boss John Elkann met Christian Horner about replacing Fred Vasseur as team principal, while other reports say no contact has happened yet.",
-  "source": "https://www.grandprix.com/news/ferrari-reportedly-opens-direct-talks-with-christian-horner.html",
-  "topic": "Fred Vasseur is gone and Christian Horner is reportedly in talks to run Ferrari. Ask chat: would Horner in red be a genius move that finally wins Ferrari a title, or the most chaotic hire in F1 history?",
-  "line_a": "😱 HORNER TO FERRARI?! 🔴🐎 SPICY! ARE YOU WATCHING? 👀🔥",
-  "line_b": "🎄 CHRISTMAS RACES 🎅 SLEIGH IT CLEAN! CAN YOU? 🧼🏁🎁",
+  "news": "Lewis Hamilton revealed Ferrari's 2026 car was 30 to 40 horsepower down on its rivals, even after the engine upgrades.",
+  "source": "https://www.motorsportweek.com/2026/12/23/lewis-hamilton-ferrari-f1-engine-admission/",
+  "topic": "Hamilton says Ferrari were 30 to 40 horsepower down all of 2026. Ask chat: real reason Ferrari struggled, or the classic Ferrari excuse? And what would Hamilton have won with a Mercedes engine?",
+  "line_a": "😳 HAMILTON: FERRARI 40 HP DOWN?! 🐎📉 EXCUSE OR TRUTH? 👀🔥",
+  "line_b": "🎅 CHRISTMAS EVE RACES 🎄 NO COAL FOR CLEAN DRIVERS! YOU? 🧼🎁",
   "challenge": ""
 }
