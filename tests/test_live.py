@@ -52,7 +52,7 @@ def participants(cars):
         r = bytearray(57)
         r[0], r[3], r[5] = ai, team, number
         r[7:7 + len(name)] = name.encode()
-        r[39] = public
+        r[39] = r[40] = public   # telemetry setting, show online name
         rows += bytes(r)
     rows += bytes(57 * (22 - len(cars)))
     return record(0, 4, 0.0, bytes([len(cars)]) + rows)
@@ -304,6 +304,7 @@ class ServerTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 server.DATA_DIR = tmp
                 server.sessions.clear()
+                server.pushed.clear()
                 server.PUSH_EVERY = 0.05
                 recs = race_feed(14.0)
                 half = 2 + 3 * 140   # session + participants, then 3 records per frame: 7 s of 20 Hz
