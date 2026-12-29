@@ -188,6 +188,9 @@ def steward_http(path, query, headers):
     return reply(404, '{"error":"not found"}')
 
 
+pushed = {}   # uid -> session time of the newest frame sent to its live viewers
+
+
 async def watch(ws):
     """A live viewer. It gets {"type": "sessions"} right away (and again when that changes),
     sends {"watch": "<uid>"}, then gets {"type": "manifest"} (again when it changes) and binary
@@ -207,7 +210,10 @@ async def watch(ws):
             watchers[ws] = s.meta["uid"] if s else None
             if s:
                 await ws.send(json.dumps({"type": "manifest", "manifest": s.manifest()}, separators=(",", ":")))
-                for _, chunk in s.tail(-1e9):
+                parts = s.tail(-1e9)
+                if parts:   # the pusher goes on from here, so frames landing before its next round are not skipped
+                    pushed.setdefault(s.meta["uid"], parts[-1][0])
+                for _, chunk in parts:
                     await ws.send(chunk)
     except ConnectionClosed:
         pass
@@ -218,7 +224,7 @@ async def watch(ws):
 async def pusher():
     """New frames to live viewers every PUSH_EVERY, the manifest when it changed, the list of
     live sessions when that changed. Each push is encoded once per session, not per viewer."""
-    sent = {}       # uid -> session time of the newest frame pushed
+    sent = pushed
     versions = {}   # uid -> (manifest version pushed, when)
     listed = None
     while True:
