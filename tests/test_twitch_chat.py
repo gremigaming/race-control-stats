@@ -228,3 +228,64 @@ class RewardSpecTests(unittest.TestCase):
             self.assertGreaterEqual(body["cost"], 1)
             self.assertRegex(body["background_color"], r"^#[0-9A-F]{6}$")
             self.assertGreaterEqual(body["global_cooldown_seconds"], 1)
+
+
+class RaceModeTests(unittest.TestCase):
+    ON = {"changes": [{"type": "mode", "mode": "normal", "at": "2026-12-22T13:47:30Z"},
+                      {"type": "mode", "mode": "christmas", "at": "2026-12-22T14:08:54Z"},
+                      {"type": "race-mode", "mode": "normal", "at": "2026-12-22T15:00:00Z"}]}
+    OFF = {"changes": ON["changes"] + [{"type": "mode", "mode": "normal", "at": "2026-12-22T16:00:00Z"}]}
+
+    def test_newest_switch_wins(self):
+        self.assertEqual(tc.race_mode({}), "normal")
+        self.assertEqual(tc.race_mode(self.ON), "christmas")
+        self.assertEqual(tc.race_mode({"changes": self.ON["changes"][::-1]}), "christmas")
+        self.assertEqual(tc.race_mode(self.OFF), "normal")
+
+    def test_wheel_rewards_follow_live_and_mode(self):
+        import asyncio
+        import json
+        from unittest import mock
+        files, calls = {"a": self.ON, "b": self.OFF, "c": self.ON}, []
+
+        class Reply:
+            def __init__(self, sha):
+                self.status, self.sha = (200 if sha in files else 404), sha
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *a):
+                return False
+            async def text(self):
+                return json.dumps(files[self.sha])
+
+        class Session:
+            def get(self, url):
+                return Reply(url.split("/race-stats/")[1].split("/")[0])
+
+        class Owner:
+            async def rewards_switch(self, titles, on):
+                calls.append((len(titles), on))
+                return titles
+
+        # (live, newest commit) per check, and the switch expected at that check
+        steps = [(None, None, None), (False, None, False), (True, None, None), (True, "a", True),
+                 (True, "a", None), (True, "gone", None), (True, "b", False), (True, "c", True),
+                 (False, None, False), (True, None, None), (True, "c", True)]
+        room, at, seen = tc.Room(), [0], []
+
+        def live():
+            room.races_sha = steps[at[0]][1]
+            return steps[at[0]][0]
+
+        async def sleep(_):
+            seen.append(calls.pop()[1] if calls else None)
+            at[0] += 1
+            if at[0] == len(steps):
+                raise asyncio.CancelledError
+
+        with mock.patch.object(tc.asyncio, "sleep", sleep):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(tc.follow_race_mode(Owner(), Session(), room, live))
+        self.assertEqual(seen, [s[2] for s in steps])
+        self.assertEqual(sum(bool(r.get("christmas")) for r in
+                             json.loads(tc.REWARDS.read_text())["rewards"]), 5)

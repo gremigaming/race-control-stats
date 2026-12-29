@@ -1,5 +1,5 @@
 {
-  "_about": "Channel point rewards Race Control owns on GreMi's Twitch. 'Twitch chat' workflow command 'rewards-sync' creates missing ones and updates the rest to match (add ' on' or ' off' to switch them all on or off). Streamer.bot on GreMi's PC does what each one does (group 'Channel Points', matched by reward id). Titles must not clash with any other reward on the channel.",
+  "_about": "Channel point rewards Race Control owns on GreMi's Twitch. 'Twitch chat' workflow command 'rewards-sync' creates missing ones and updates the rest to match (add ' on' or ' off' to switch them all on or off; the ones with 'christmas' are left alone: the bot turns them on while GreMi is live with GridMi on 'Christmas races', and off otherwise). Streamer.bot on GreMi's PC does what each one does (group 'Channel Points', matched by reward id). Titles must not clash with any other reward on the channel.",
   "rewards": [
     {"title": "Hydrate, driver!", "cost": 300, "color": "#2E9BFF",
      "prompt": "GreMi has to take a sip of water on camera. Stay hydrated, champ.",
@@ -21,6 +21,16 @@
      "input": true, "per_stream": 1},
     {"title": "Get a Walk-on Sound", "cost": 20000, "color": "#FFD700",
      "prompt": "Your own sound plays with your first chat message every stream! DM GreMi on Discord which sound you want.",
-     "per_viewer_stream": 1}
+     "per_viewer_stream": 1},
+    {"title": "Respin the Track Wheel", "cost": 1000, "color": "#E10600", "christmas": true,
+     "prompt": "Spin the track wheel again for the next race. Only during the wheel races.", "cooldown": 600},
+    {"title": "Respin the Car Wheel", "cost": 1000, "color": "#6A2FD6", "christmas": true,
+     "prompt": "Spin the car wheel again for the next race. Only during the wheel races.", "cooldown": 600},
+    {"title": "Respin the Weather Wheel", "cost": 1000, "color": "#E10600", "christmas": true,
+     "prompt": "Spin the weather wheel again for the next race. Only during the wheel races.", "cooldown": 600},
+    {"title": "Respin the Challenge Wheel", "cost": 1000, "color": "#6A2FD6", "christmas": true,
+     "prompt": "Spin the challenge wheel again for the next race. Only during the wheel races.", "cooldown": 600},
+    {"title": "Respin All Wheels", "cost": 3000, "color": "#9146FF", "christmas": true,
+     "prompt": "Spin all four wheels again for the next race. Only during the wheel races."}
   ]
 }
