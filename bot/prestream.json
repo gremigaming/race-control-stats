@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-24",
+  "date": "2026-12-30",
   "already_sent": false,
-  "news": "Lewis Hamilton revealed Ferrari's 2026 car was 30 to 40 horsepower down on its rivals, even after the engine upgrades.",
-  "source": "https://www.motorsportweek.com/2026/12/23/lewis-hamilton-ferrari-f1-engine-admission/",
-  "topic": "Hamilton says Ferrari were 30 to 40 horsepower down all of 2026. Ask chat: real reason Ferrari struggled, or the classic Ferrari excuse? And what would Hamilton have won with a Mercedes engine?",
-  "line_a": "😳 HAMILTON: FERRARI 40 HP DOWN?! 🐎📉 EXCUSE OR TRUTH? 👀🔥",
-  "line_b": "🎅 CHRISTMAS EVE RACES 🎄 NO COAL FOR CLEAN DRIVERS! YOU? 🧼🎁",
+  "news": "F1's team bosses voted Max Verstappen the best driver of 2026, ahead of champion Kimi Antonelli, who won the title by 101 points.",
+  "source": "https://www.formula1.com/en/latest/article/exclusive-the-f1-team-bosses-choose-their-top-10-drivers-of-2026.1qfFMIiQemefd1G7bFCR1h",
+  "topic": "The team bosses ranked Verstappen above champion Antonelli for 2026. Ask chat: is the best driver the one who wins the title, or did the bosses get it right? And who is missing from their top 10?",
+  "line_a": "😱 BOSSES PICK MAX OVER CHAMP KIMI?! 🏆🤯 ROBBED? 👀🔥",
+  "line_b": "🎲 RANDOM GRID TONIGHT 🔀 CLEAN FROM THE BACK? YOU? 🧼👀",
   "challenge": ""
 }
