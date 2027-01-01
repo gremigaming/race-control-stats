@@ -1,11 +1,11 @@
 {
   "_about": "Today's pre-stream content, rewritten each stream day by the 'Race Control: pre-stream prep' scheduled task. Used only on 'date' (Amsterdam). bot/prestream.py DMs GreMi 1 hour before each Twitch stream. already_sent = sent by hand, skip that day.",
-  "date": "2026-12-30",
+  "date": "2027-01-01",
   "already_sent": false,
-  "news": "F1's team bosses voted Max Verstappen the best driver of 2026, ahead of champion Kimi Antonelli, who won the title by 101 points.",
-  "source": "https://www.formula1.com/en/latest/article/exclusive-the-f1-team-bosses-choose-their-top-10-drivers-of-2026.1qfFMIiQemefd1G7bFCR1h",
-  "topic": "The team bosses ranked Verstappen above champion Antonelli for 2026. Ask chat: is the best driver the one who wins the title, or did the bosses get it right? And who is missing from their top 10?",
-  "line_a": "😱 BOSSES PICK MAX OVER CHAMP KIMI?! 🏆🤯 ROBBED? 👀🔥",
-  "line_b": "🎲 RANDOM GRID TONIGHT 🔀 CLEAN FROM THE BACK? YOU? 🧼👀",
+  "news": "Lando Norris was made an MBE in the King's 2027 New Year Honours for services to motorsport and charity.",
+  "source": "https://www.skysports.com/f1/news/13628603/kings-new-years-honours-list-lando-norris-and-jonny-bairstow-among-sports-stars-recognised-in-2027-edition",
+  "topic": "Lando Norris starts 2027 with an MBE from the King. Ask chat: if you could hand one honour to any F1 driver for their 2026 season, who gets it and why? Should every champion get one automatically?",
+  "line_a": "👑 LANDO GETS AN MBE?! 🇬🇧😱 DESERVED OR NOT? 👀🔥",
+  "line_b": "🎯 ONE SHOT QUALI ⏱️ ONE LAP, NO RETRIES. ARE YOU NEXT? 👀🔥",
   "challenge": ""
 }
